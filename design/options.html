@@ -78,6 +78,27 @@
     --qsize:7cqw; --qcase:uppercase; --qtrack:.02em; --bsize:4.4cqw; --bweight:600; --bpad:.6cqw 2.4cqw; --bmin:11cqw;
     --unitdisp:block; --chipf:600 24px "Bahnschrift SemiBold Condensed", Bahnschrift, sans-serif; --chiptrack:.04em; }
 
+  /* ---- F: pixel grove (pixel-art landscape + paper card + mono labels) ---- */
+  .scene { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  .card { position: relative; display: flex; flex-direction: column; align-items: center; }
+  .t-grove, .t-grove-hero { --bg:#2d6355; --surface:#EBEBE8; --surface-hover:#D9D9D6; --text:#202020; --muted:#6b6b66;
+    --accent:#202020; --accent-hover:#3a3a3a; --accent-text:#FBFBF8; --warn-bg:#ff672f; --warn-text:#202020;
+    --body:"Segoe UI Variable Text", "Segoe UI"; --head:"Segoe UI Variable Display", "Segoe UI"; --qweight:400; --qsize:3cqw;
+    --kickerf:"Departure Mono", Consolas, monospace; --btnf:"Departure Mono", Consolas, monospace; --bweight:400; --bsize:1.45cqw;
+    --bpad:1cqw 2cqw; --inborder:1px solid #D9D9D6; --gborder:1px solid #D9D9D6;
+    --chipf:400 18px "Departure Mono", Consolas, monospace; --chip-bg:#FBFBF8; --chip-text:#202020; --chipborder:1px solid #D9D9D6; --chiptrack:.06em; }
+  .t-grove .card { background:#FBFBF8; border:1px solid #D9D9D6; padding:3cqw 4.5cqw 2.4cqw; }
+  .t-grove .kicker, .t-grove-hero .kicker { letter-spacing:.12em; }
+  .t-grove-hero .screen { align-items: flex-start; justify-content: flex-end; text-align: left; }
+  .t-grove-hero .card { align-items: flex-start; padding: 0 0 11cqw 4.5cqw; }
+  .t-grove-hero .kicker { color:#FBFBF8; opacity:.85; }
+  .t-grove-hero .q { color:#FBFBF8; --qsize:4.4cqw; text-shadow: 0 .2cqw 0 rgba(0,0,0,.25); }
+  .t-grove-hero .sub, .t-grove-hero .other, .t-grove-hero .grace { color:#FBFBF8; }
+  .t-grove-hero .presets button { background:#FBFBF8; color:#202020; }
+  .t-grove-hero .presets button:hover { background:#ffffff; outline: .2cqw solid #ff672f; }
+  .t-grove-hero .other input, .t-grove-hero .ghost { background:#1f4d45; color:#FBFBF8; border:1px solid #5f8f7c; }
+  .t-grove-hero .link { color:#FBFBF8; border-color:#5f8f7c; }
+
   .t-fog { --bg:#e9edf1; --surface:#dbe2e8; --surface-hover:#ccd5de; --text:#26313d; --muted:#6c7a88;
     --accent:#0f8b8d; --accent-hover:#0c7375; --accent-text:#ffffff; --warn-bg:#d94b3d; --warn-text:#fff;
     --body:"Segoe UI"; --head:"Segoe UI Light", "Segoe UI"; --qweight:300; --qsize:3.4cqw; --bweight:600;
@@ -92,7 +113,7 @@
   <p>Every option uses flat colors and fonts that come with Windows, so tkinter can match it exactly. Pick one by its letter, or mix them (e.g. "B with D's chip").</p>
 </header>
 
-<div class="rec"><b>Recommendation: D, Signal.</b> The decision is a number, so the numbers are the biggest thing on the screen, and the question is short enough to read in one glance when you're tired. Its dark chip stays quiet over a video, and the orange warning can't be missed. If you'd rather it feel gentle than firm, pick <b>B, Paper</b>.</div>
+<div class="rec"><b>New: F1 and F2, in the style of cofounder.co</b> (at the bottom). <b>I recommend F1</b>: the pixel scenery gives the look, and the paper card keeps the question readable.<br><br><b>Before that, my pick among A–E was D, Signal.</b> The decision is a number, so the numbers are the biggest thing on the screen, and the question is short enough to read in one glance when you're tired. Its dark chip stays quiet over a video, and the orange warning can't be missed. If you'd rather it feel gentle than firm, pick <b>B, Paper</b>.</div>
 
 <section class="plate" data-theme="t-midnight">
   <h2>A · Midnight <small>current build</small></h2>
@@ -113,6 +134,14 @@
 <section class="plate" data-theme="t-fog">
   <h2>E · Fog</h2>
   <p class="mood">Light and airy: a thin title, a teal accent, and a white chip. The softest option.</p>
+</section>
+<section class="plate" data-theme="t-grove">
+  <h2>F1 · Pixel Grove: card <small>cofounder.co style · recommended</small></h2>
+  <p class="mood">A pixel-art forest fills the screen, and the question sits on a paper card in ink, with monospace labels and an orange warning. The scenery is drawn in code (my own, not their images); tkinter can draw the same blocks on a Canvas.</p>
+</section>
+<section class="plate" data-theme="t-grove-hero">
+  <h2>F2 · Pixel Grove: hero</h2>
+  <p class="mood">Same scene, but the text sits straight on the art, bottom-left, with white buttons, like their homepage hero. More dramatic, but harder to read over busy pixels.</p>
 </section>
 </main>
 
@@ -139,7 +168,42 @@ const COPY = {
   "t-terminal": { q: "> how long will you use this laptop?_", sub: "", btn: m => `[ ${m} min ]`, run: t => `cutoff: ${t} left`, warn: t => `!! LOCK IN ${t}`, grace: t => `auto-lock in ${t} if no choice`, fonts: "Consolas" },
   "t-signal":   { q: "How long?", sub: "Pick before you start. At zero, the laptop locks.", btn: m => `${m}<span class="unit">MIN</span>`, run: t => `${t} LEFT`, warn: t => `LOCKING IN ${t}`, grace: t => `Locks in ${t} if you don't choose.`, fonts: "Bahnschrift SemiBold Condensed (display) · Segoe UI (text)" },
   "t-fog":      { q: "How long will you use this laptop?", sub: "", btn: m => `${m} min`, run: t => `${t} left`, warn: t => `Locking in ${t}`, grace: t => `Locks in ${t} if you don't choose.`, fonts: "Segoe UI Light (title) · Segoe UI" },
+  "t-grove":    { scene: true, kicker: "CUTOFF · 1.0 — DECIDE", q: "How long will you use this laptop?", sub: "Decide now. At zero, the laptop locks.", btn: m => `${m} MIN`, run: t => `● ${t} LEFT`, warn: t => `▲ LOCKING IN ${t}`, grace: t => `Locks in ${t} if you don't choose.`, fonts: "Segoe UI Variable (text) · Departure Mono if installed, else Consolas (labels, buttons, chip)", tokens: ["--chip-bg", "--surface", "--text", "--muted", "--bg", "--warn-bg"] },
+  "t-grove-hero": { scene: true, kicker: "CUTOFF · 1.0 — DECIDE", q: "How long will you<br>use this laptop?", sub: "Decide now. At zero, the laptop locks.", btn: m => `${m} MIN`, run: t => `● ${t} LEFT`, warn: t => `▲ LOCKING IN ${t}`, grace: t => `Locks in ${t} if you don't choose.`, fonts: "Segoe UI Variable (text) · Departure Mono if installed, else Consolas (labels, buttons, chip)", tokens: ["--chip-bg", "--surface", "--text", "--muted", "--bg", "--warn-bg"] },
 };
+
+// Deterministic pixel landscape: same seed -> same picture, so tkinter can reproduce it block for block.
+function drawScene(canvas) {
+  const W = 96, H = 54, ctx = canvas.getContext("2d");
+  canvas.width = W; canvas.height = H;
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const noise = (n, smooth) => { const a = Array.from({ length: n }, rnd); return a.map((_, i) => { let s = 0, c = 0; for (let k = -smooth; k <= smooth; k++) { const v = a[i + k]; if (v !== undefined) { s += v; c++; } } return s / c; }); };
+  const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
+  const pick = arr => arr[Math.floor(rnd() * arr.length)];
+  // sky: stepped bands
+  const sky = ["#46ABFD", "#69B4E5", "#85CCFC", "#A6D9E9"];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) px(x, y, sky[Math.min(3, Math.floor(y / 7))]);
+  // clouds
+  for (let c = 0; c < 4; c++) { const cx = Math.floor(rnd() * W), cy = 3 + Math.floor(rnd() * 12), w = 6 + Math.floor(rnd() * 8);
+    for (let x = 0; x < w; x++) for (let y = 0; y < 3; y++) if (!(y === 0 && (x < 2 || x > w - 3))) px((cx + x) % W, cy + y, y === 2 ? "#D4ECF5" : "#F2FAFD"); }
+  // far canopy
+  const far = noise(W, 3), canopy = ["#2d6355", "#3b6e5a", "#356b5c", "#4f7a5e"];
+  for (let x = 0; x < W; x++) { const top = 20 + Math.floor(far[x] * 14); for (let y = top; y < H; y++) px(x, y, rnd() < .12 ? pick(canopy) : (y - top < 2 ? "#4f7a5e" : "#2d6355")); }
+  // trunks
+  const bark = ["#4a3b2c", "#5b4a36", "#6d5a42", "#8a7556", "#3b2f24"];
+  [[14, 5], [58, 9], [83, 4]].forEach(([tx, tw]) => { for (let y = 10; y < H; y++) for (let x = tx; x < tx + tw; x++) px(x, y, x === tx ? "#3b2f24" : (rnd() < .25 ? pick(bark) : bark[1 + ((x - tx) % 3)])); });
+  // near canopy blobs over the trunks
+  const near = ["#1f4d45", "#2d6355", "#3b7a5a", "#5a9a3a"];
+  for (let b = 0; b < 9; b++) { const bx = Math.floor(rnd() * W), by = Math.floor(rnd() * 16), r = 4 + Math.floor(rnd() * 6);
+    for (let y = -r; y <= r; y++) for (let x = -r * 1.6; x <= r * 1.6; x++) if ((x * x) / 2.56 + y * y <= r * r && rnd() > .05) px(Math.floor(bx + x), by + y, y < -r / 2 ? "#5a9a3a" : pick(near)); }
+  // grass
+  const g = noise(W, 4), grass = ["#6AB830", "#84b84a", "#5a9a3a", "#93c24f"];
+  for (let x = 0; x < W; x++) { const top = 44 + Math.floor(g[x] * 5); for (let y = top; y < H; y++) px(x, y, y === top ? "#C2E2A3" : (rnd() < .2 ? pick(grass) : "#6AB830")); }
+  // flowers
+  for (let f = 0; f < 7; f++) { const fx = 2 + Math.floor(rnd() * (W - 4)), fy = 48 + Math.floor(rnd() * 5);
+    px(fx, fy, "#f59e0b"); px(fx - 1, fy, "#c2414b"); px(fx + 1, fy, "#c2414b"); px(fx, fy - 1, "#c2414b"); px(fx, fy + 1, "#c2414b"); }
+}
 const TOKENS = ["--bg", "--surface", "--text", "--muted", "--accent", "--warn-bg"];
 const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const plates = [];
@@ -148,9 +212,19 @@ document.querySelectorAll(".plate").forEach(plate => {
   const theme = plate.dataset.theme, c = COPY[theme];
   plate.classList.add(theme);
   plate.appendChild(document.getElementById("mock").content.cloneNode(true));
-  plate.querySelector(".q").textContent = c.q;
+  plate.querySelector(".q").innerHTML = c.q;
+  if (c.kicker) plate.querySelector(".kicker").textContent = c.kicker;
   const sub = plate.querySelector(".sub");
   if (c.sub) sub.textContent = c.sub; else sub.remove();
+  if (c.scene) {
+    const screen = plate.querySelector(".screen"), card = document.createElement("div");
+    card.className = "card";
+    while (screen.firstChild) card.appendChild(screen.firstChild);
+    const canvas = document.createElement("canvas");
+    canvas.className = "scene";
+    screen.append(canvas, card);
+    drawScene(canvas);
+  }
   const state = { run: 14 * 60 + 32, warn: 45, grace: 118 };
   const presets = plate.querySelector(".presets");
   [10, 15, 25].forEach(m => {
@@ -162,7 +236,7 @@ document.querySelectorAll(".plate").forEach(plate => {
   const input = plate.querySelector(".other input");
   plate.querySelector(".ghost").onclick = () => { const m = parseInt(input.value, 10); if (m >= 1 && m <= 60) state.run = m * 60; };
   const css = getComputedStyle(plate);
-  plate.querySelector(".sw").innerHTML = TOKENS.map(t => `<i title="${t}: ${css.getPropertyValue(t).trim()}" style="background:${css.getPropertyValue(t)}"></i>`).join("");
+  plate.querySelector(".sw").innerHTML = (c.tokens || TOKENS).map(t => `<i title="${t}: ${css.getPropertyValue(t).trim()}" style="background:${css.getPropertyValue(t)}"></i>`).join("");
   plate.querySelector(".fonts").textContent = "Fonts: " + c.fonts;
   plates.push({ plate, c, state });
 });
