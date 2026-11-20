@@ -1,12 +1,15 @@
-"""Limit prompt, countdown and settings (architecture §1). Holds no authoritative state."""
+"""Limit prompt, settings and countdown in the Sunrise look (architecture §1). Holds no authoritative state."""
 import ctypes
 import math
 import tkinter as tk
+from tkinter import font as tkfont
 
-from . import enforcer, store, theme
+from . import enforcer, scene, store, theme
 
-TICK_MS = 250
+MIN_TICK_MS = 50
 ERROR_ALREADY_EXISTS = 183
+QUESTION = "How long will you use this laptop?"
+SUBTITLE = "Decide now, while you're fresh. At zero, it locks."
 
 
 def fmt(seconds):
@@ -29,15 +32,16 @@ def single_instance(home):
     return ctypes.windll.kernel32.GetLastError() != ERROR_ALREADY_EXISTS
 
 
-def button(parent, text, command, primary=False, font=theme.BUTTON):
-    bg, fg = (theme.ACCENT, theme.ACCENT_TEXT) if primary else (theme.SURFACE, theme.TEXT)
-    b = tk.Button(parent, text=text, command=command, font=font, bg=bg, fg=fg, activebackground=theme.SURFACE_HOVER,
-                  activeforeground=theme.TEXT, relief="flat", bd=0, padx=22, pady=12, cursor="hand2")
-    return b
+def family(root, candidates):
+    installed = set(tkfont.families(root))
+    return next((f for f in candidates if f in installed), candidates[-1])
 
 
-def label(parent, text="", font=theme.BODY, fg=theme.TEXT, **kw):
-    return tk.Label(parent, text=text, font=font, fg=fg, bg=kw.pop("bg", theme.BG), **kw)
+def round_window(root, w, h):
+    """Clip a borderless window to a pill shape (window regions can't be anti-aliased)."""
+    hwnd = int(root.wm_frame(), 16)
+    region = ctypes.windll.gdi32.CreateRoundRectRgn(0, 0, w + 1, h + 1, h, h)
+    ctypes.windll.user32.SetWindowRgn(hwnd, region, True)
 
 
 class App:
@@ -45,11 +49,14 @@ class App:
         self.home, self.os = home, os_
         self.root = tk.Tk()
         self.root.title("Cutoff")
-        self.root.configure(bg=theme.BG)
+        self.root.configure(bg=theme.CREAM)
         self.root.protocol("WM_DELETE_WINDOW", lambda: None)  # no closing without a decision
         self.session = None
-        self.body = None
         self.status = None
+        self.canvas = None   # full-screen stage (prompt/settings)
+        self.widgets = []    # Entry widgets embedded in the stage
+        self.images = {}     # rendered shapes, cached and kept alive
+        self.buttons = 0
 
     # ---- lifecycle ---------------------------------------------------------
 
@@ -84,56 +91,185 @@ class App:
             return
         if self.status:
             self.status(left)
-        self.root.after(TICK_MS, self.tick)
+        # Wake just after the displayed second changes (once a second, not 4x): halves idle CPU.
+        self.root.after(max(MIN_TICK_MS, int((left - math.floor(left)) * 1000) + 20), self.tick)
+
+    # ---- stage: the full-screen scene shared by prompt and settings --------
+
+    def build_stage(self):
+        if self.canvas:
+            return
+        r = self.root
+        r.overrideredirect(False)
+        r.attributes("-fullscreen", True)
+        r.attributes("-topmost", True)
+        W, H = r.winfo_screenwidth(), r.winfo_screenheight()
+        self.W, self.H, self.u = W, H, W / 100
+        vp = scene.Viewport(W, H)
+        c = self.canvas = tk.Canvas(r, width=W, height=H, bg=theme.CREAM, highlightthickness=0, bd=0)
+        c.pack(fill="both", expand=True)
+
+        px = lambda pct: -max(1, round(pct * self.u))  # negative size = pixels
+        serif, sans, semi = family(r, theme.SERIF), family(r, theme.SANS), family(r, theme.SANS_SEMIBOLD)
+        self.f_q = tkfont.Font(r, family=serif, size=px(theme.Q_SIZE))
+        self.f_title = tkfont.Font(r, family=serif, size=px(theme.TITLE_SIZE))
+        self.f_sub = tkfont.Font(r, family=sans, size=px(theme.SUB_SIZE))
+        self.f_small = tkfont.Font(r, family=sans, size=px(theme.SMALL_SIZE))
+        self.f_button = tkfont.Font(r, family=semi, size=px(theme.BUTTON_SIZE))
+        self.f_label = tkfont.Font(r, family=semi, size=px(theme.SMALL_SIZE))
+        self.f_mark = tkfont.Font(r, family=semi, size=px(theme.MARK_SIZE))
+
+        self.images["bg"] = scene.background(r, vp)
+        c.create_image(0, 0, anchor="nw", image=self.images["bg"])
+        for i, t in enumerate(scene.TURBINES):
+            frames = self.images[f"turbine{i}"] = scene.turbine_frames(r, vp, i)
+            x0, y0, _, _ = scene.turbine_box(t, vp)
+            item = c.create_image(x0, y0, anchor="nw", image=frames[0])
+            self.spin(item, frames, int(t["period"] * 1000 / 3 / scene.FRAMES))
+
+        # top bar
+        m, top = theme.MARGIN * self.u, 3.1 * self.u
+        d = max(8, round(1.5 * self.u))
+        self.images["mark"] = scene.sun_mark(r, d)
+        c.create_image(m, top, anchor="w", image=self.images["mark"])
+        x = m + d + 0.7 * self.u
+        word = c.create_text(x, top, anchor="w", text=" ".join("CUTOFF"), font=self.f_mark, fill=theme.INK)
+        if self.os.dry_run:
+            c.create_text(c.bbox(word)[2] + 1.2 * self.u, top, anchor="w", text="DRY RUN · nothing will lock",
+                          font=self.f_mark, fill=theme.TERRACOTTA)
+        r.focus_force()
+
+    def spin(self, item, frames, interval_ms, i=0):
+        if self.canvas is None:
+            return
+        self.canvas.itemconfig(item, image=frames[i])
+        self.root.after(interval_ms, self.spin, item, frames, interval_ms, (i + 1) % len(frames))
 
     def clear(self):
-        if self.body:
-            self.body.destroy()
-        self.body = tk.Frame(self.root, bg=theme.BG)
-        return self.body
+        for w in self.widgets:
+            w.destroy()
+        self.widgets = []
+        self.canvas.delete("content")
+        self.canvas.config(cursor="")
+
+    def shape(self, kind, w, h):
+        key = (kind, int(w), int(h))
+        if key not in self.images:
+            w, h, r = int(w), int(h), self.root
+            line = max(1.0, self.u * 0.1)
+            self.images[key] = {
+                "primary": lambda: scene.pill(r, w, h, fill=theme.MOSS),
+                "primary-hover": lambda: scene.pill(r, w, h, fill=theme.MOSS_HOVER),
+                "outline": lambda: scene.pill(r, w, h, outline=theme.MOSS, width=line),
+                "outline-hover": lambda: scene.pill(r, w, h, fill=theme.OUTLINE_HOVER, outline=theme.MOSS, width=line),
+                "field": lambda: scene.pill(r, w, h, fill=theme.FIELD, outline=theme.FIELD_BORDER, width=1.0),
+            }[kind]()
+        return self.images[key]
+
+    def button_size(self, text, font=None):
+        f = font or self.f_button
+        return int(f.measure(text) + 4.6 * self.u), int(f.metrics("linespace") + 1.7 * self.u)
+
+    def button(self, cx, cy, text, command, kind="primary", font=None, size=None):
+        """A pill button drawn on the stage; returns (image item, text item)."""
+        c, f = self.canvas, font or self.f_button
+        w, h = size or self.button_size(text, f)
+        self.buttons += 1
+        tag = f"button{self.buttons}"
+        fg = theme.CREAM if kind == "primary" else theme.MOSS
+        img = c.create_image(cx, cy, image=self.shape(kind, w, h), tags=("content", tag))
+        txt = c.create_text(cx, cy, text=text, font=f, fill=fg, tags=("content", tag))
+
+        def hover(on):
+            c.itemconfig(img, image=self.shape(f"{kind}-hover" if on else kind, w, h))
+            c.config(cursor="hand2" if on else "")
+        c.tag_bind(tag, "<Enter>", lambda e: hover(True))
+        c.tag_bind(tag, "<Leave>", lambda e: hover(False))
+        c.tag_bind(tag, "<ButtonRelease-1>", lambda e: command())
+        return img, txt
+
+    def field(self, x, cy, w, value=""):
+        """A pill text field whose left edge is at x; returns the Entry."""
+        h = int(self.f_sub.metrics("linespace") + 1.0 * self.u)
+        self.canvas.create_image(x, cy, anchor="w", image=self.shape("field", w, h), tags="content")
+        e = tk.Entry(self.canvas, font=self.f_label, bd=0, relief="flat", bg=theme.FIELD, fg=theme.INK,
+                     insertbackground=theme.INK, justify="center", highlightthickness=0)
+        e.insert(0, str(value))
+        self.canvas.create_window(x + w / 2, cy, window=e, width=int(w - h), height=int(h * 0.7), tags="content")
+        self.widgets.append(e)
+        return e
+
+    def link(self, x, y, text, command, anchor="e"):
+        c = self.canvas
+        item = c.create_text(x, y, anchor=anchor, text=text, font=self.f_label, fill=theme.MUTED, tags="content")
+        c.tag_bind(item, "<Enter>", lambda e: (c.itemconfig(item, fill=theme.INK), c.config(cursor="hand2")))
+        c.tag_bind(item, "<Leave>", lambda e: (c.itemconfig(item, fill=theme.MUTED), c.config(cursor="")))
+        c.tag_bind(item, "<ButtonRelease-1>", lambda e: command())
+
+    def grace_line(self):
+        item = self.canvas.create_text(self.W / 2, self.H - 2.6 * self.u, anchor="s", font=self.f_small,
+                                       fill=theme.ON_HILL, tags="content")
+        verb = lambda: action_phrase(self.session["end_action"])
+        self.status = lambda left: self.canvas.itemconfig(
+            item, text=f"●   {verb()} in {fmt(left)} if you don't choose")
+
+    def row(self, y, parts):
+        """Lay out (kind, payload) parts centered on one line. Kinds: text, field, button."""
+        gap = 0.7 * self.u
+        widths = []
+        for kind, p in parts:
+            widths.append(self.f_sub.measure(p) if kind == "text" else p["w"] if kind == "field"
+                          else self.button_size(p["text"], self.f_label)[0])
+        x = self.W / 2 - (sum(widths) + gap * (len(parts) - 1)) / 2
+        out = []
+        for (kind, p), w in zip(parts, widths):
+            if kind == "text":
+                self.canvas.create_text(x, y, anchor="w", text=p, font=self.f_sub, fill=theme.MUTED, tags="content")
+            elif kind == "field":
+                out.append(self.field(x, y, w, p.get("value", "")))
+            else:
+                self.button(x + w / 2, y, p["text"], p["command"], kind=p.get("kind", "outline"), font=self.f_label)
+            x += w + gap
+        return out
+
+    def error(self, y, text):
+        if text:
+            self.canvas.create_text(self.W / 2, y, anchor="n", text=text, font=self.f_sub,
+                                    fill=theme.TERRACOTTA, tags="content")
 
     # ---- limit prompt ------------------------------------------------------
 
-    def fullscreen(self):
-        self.root.overrideredirect(False)
-        self.root.attributes("-fullscreen", True)
-        self.root.attributes("-topmost", True)
-        self.root.focus_force()
-
     def show_prompt(self, error=""):
-        self.fullscreen()
-        state = store.load(self.home)
-        settings = state["settings"]
-        body = self.clear()
-        body.place(relx=0.5, rely=0.5, anchor="center")
+        self.build_stage()
+        self.clear()
+        c, u, W = self.canvas, self.u, self.W
+        settings = store.load(self.home)["settings"]
+        self.link(W - theme.MARGIN * u, 3.1 * u, "Settings", self.show_settings)
 
-        if self.os.dry_run:
-            label(body, "DRY RUN · nothing will lock", theme.SMALL, theme.ERROR).pack(pady=(0, 12))
-        label(body, "CUTOFF", theme.SMALL, theme.MUTED).pack()
-        label(body, "How long will you use this laptop?", theme.TITLE).pack(pady=(6, 28))
+        y = theme.TOP * u
+        q = c.create_text(W / 2, y, anchor="n", text=QUESTION, font=self.f_q, fill=theme.INK, tags="content")
+        y = c.bbox(q)[3] + 0.6 * u
+        s = c.create_text(W / 2, y, anchor="n", text=SUBTITLE, font=self.f_sub, fill=theme.MUTED, tags="content")
+        y = c.bbox(s)[3] + 2.4 * u
 
-        presets = tk.Frame(body, bg=theme.BG)
-        presets.pack()
-        for minutes in settings["presets_min"]:
-            button(presets, f"{minutes} min", lambda m=minutes: self.begin(m), primary=True).pack(side="left", padx=8)
+        labels = [f"{m} min" for m in settings["presets_min"]]
+        sizes = [self.button_size(t) for t in labels]
+        h = sizes[0][1]
+        x = W / 2 - (sum(w for w, _ in sizes) + u * (len(sizes) - 1)) / 2
+        for minutes, label, (w, _) in zip(settings["presets_min"], labels, sizes):
+            self.button(x + w / 2, y + h / 2, label, lambda m=minutes: self.begin(m))
+            x += w + u
+        y += h + 3.6 * u  # row() takes the row's center line
 
-        custom = tk.Frame(body, bg=theme.BG)
-        custom.pack(pady=(24, 0))
-        label(custom, "Other:", fg=theme.MUTED).pack(side="left", padx=(0, 8))
-        entry = tk.Entry(custom, width=5, font=theme.BUTTON, justify="center", bg=theme.SURFACE, fg=theme.TEXT,
-                         insertbackground=theme.TEXT, relief="flat")
-        entry.pack(side="left", ipady=8)
+        entry, = self.row(y, [
+            ("text", "Other"),
+            ("field", {"w": 5.5 * u}),
+            ("text", f"min · max {settings['max_minutes']}"),
+            ("button", {"text": "Start", "command": lambda: self.begin_custom(entry.get())}),
+        ])
         entry.bind("<Return>", lambda e: self.begin_custom(entry.get()))
-        label(custom, f"min (max {settings['max_minutes']})", fg=theme.MUTED).pack(side="left", padx=8)
-        button(custom, "Start", lambda: self.begin_custom(entry.get()), font=theme.BODY).pack(side="left", padx=8)
-
-        label(body, error, theme.BODY, theme.ERROR).pack(pady=(12, 0))
-        countdown = label(body, "", theme.BODY, theme.MUTED)
-        countdown.pack(pady=(8, 0))
-        verb = action_phrase(self.session["end_action"])
-        self.status = lambda left: countdown.config(text=f"{verb} in {fmt(left)} if you don't choose.")
-
-        button(body, "Settings", self.show_settings, font=theme.SMALL).pack(pady=(28, 0))
+        self.error(y + 2.2 * u, error)
+        self.grace_line()
 
     def begin_custom(self, text):
         try:
@@ -159,50 +295,63 @@ class App:
     # ---- settings (only reachable from the prompt, i.e. no running session) --
 
     def show_settings(self, error=""):
+        self.build_stage()
+        self.clear()
+        c, u, W = self.canvas, self.u, self.W
         settings = store.load(self.home)["settings"]
-        body = self.clear()
-        body.place(relx=0.5, rely=0.5, anchor="center")
-        label(body, "Settings", theme.TITLE).grid(row=0, column=0, columnspan=2, pady=(0, 24))
+        self.pending_action = settings["end_action"]
 
-        action = tk.StringVar(value=settings["end_action"])
-        label(body, "When time is up:", fg=theme.MUTED).grid(row=1, column=0, sticky="e", padx=12, pady=8)
-        radios = tk.Frame(body, bg=theme.BG)
-        radios.grid(row=1, column=1, sticky="w")
-        for value, text in (("lock", "Lock"), ("shutdown", "Shut down")):
-            tk.Radiobutton(radios, text=text, value=value, variable=action, font=theme.BODY, bg=theme.BG,
-                           fg=theme.TEXT, selectcolor=theme.SURFACE, activebackground=theme.BG,
-                           activeforeground=theme.TEXT).pack(side="left", padx=(0, 16))
+        # Compact on purpose: the rows must stay above the near turbine's blades (they sweep under the labels).
+        y = 6.5 * u
+        t = c.create_text(W / 2, y, anchor="n", text="Settings", font=self.f_title, fill=theme.INK, tags="content")
+        y = c.bbox(t)[3] + 2.6 * u
+        lx, cx, step = W / 2 - u, W / 2 + u, 3.8 * u
+
+        def label(text, yy):
+            c.create_text(lx, yy, anchor="e", text=text, font=self.f_sub, fill=theme.MUTED, tags="content")
+
+        # end action: two-way switch
+        label("When time is up", y)
+        options = (("lock", "Lock"), ("shutdown", "Shut down"))
+        sizes = [self.button_size(text, self.f_label) for _, text in options]
+        size = (max(w for w, _ in sizes), sizes[0][1])
+        segs, x = {}, cx
+        for value, text in options:
+            segs[value] = self.button(x + size[0] / 2, y, text, lambda v=value: choose(v),
+                                      kind="primary" if value == self.pending_action else "outline",
+                                      font=self.f_label, size=size)
+            x += size[0] + 0.6 * u
+
+        def choose(value):
+            self.pending_action = value
+            for v, (img, txt) in segs.items():
+                kind = "primary" if v == value else "outline"
+                c.itemconfig(img, image=self.shape(kind, *size))
+                c.itemconfig(txt, fill=theme.CREAM if kind == "primary" else theme.MOSS)
 
         fields = {}
-        rows = (("presets_min", "Preset buttons (minutes):", ", ".join(map(str, settings["presets_min"]))),
-                ("max_minutes", "Longest session (minutes):", settings["max_minutes"]),
-                ("warn_seconds", "Warn before end (seconds):", settings["warn_seconds"]))
-        for i, (key, text, value) in enumerate(rows, start=2):
-            label(body, text, fg=theme.MUTED).grid(row=i, column=0, sticky="e", padx=12, pady=8)
-            e = tk.Entry(body, width=14, font=theme.BODY, bg=theme.SURFACE, fg=theme.TEXT,
-                         insertbackground=theme.TEXT, relief="flat")
-            e.insert(0, str(value))
-            e.grid(row=i, column=1, sticky="w", ipady=6)
-            fields[key] = e
+        rows = (("presets_min", "Preset buttons (minutes)", ", ".join(map(str, settings["presets_min"]))),
+                ("max_minutes", "Longest session (minutes)", settings["max_minutes"]),
+                ("warn_seconds", "Warn before the end (seconds)", settings["warn_seconds"]))
+        for key, text, value in rows:
+            y += step
+            label(text, y)
+            fields[key] = self.field(cx, y, 13 * u, value)
 
-        label(body, "Shut down closes apps without saving.", theme.SMALL, theme.MUTED).grid(
-            row=5, column=0, columnspan=2, pady=(12, 0))
-        label(body, error, theme.BODY, theme.ERROR).grid(row=6, column=0, columnspan=2, pady=(8, 0))
-        countdown = label(body, "", theme.BODY, theme.MUTED)
-        countdown.grid(row=7, column=0, columnspan=2, pady=(4, 0))
-        self.status = lambda left: countdown.config(
-            text=f"{action_phrase(self.session['end_action'])} in {fmt(left)} if you don't choose.")
+        y += step * 0.8
+        c.create_text(W / 2, y, anchor="n", text="Shut down closes apps without saving.", font=self.f_small,
+                      fill=theme.MUTED, tags="content")
+        self.error(y + 2 * u, error)
+        y += 6.2 * u
+        bw, bh = self.button_size("Save", self.f_label)
+        self.button(W / 2 - bw / 2 - 0.5 * u, y, "Back", self.show_prompt, kind="outline", font=self.f_label, size=(bw, bh))
+        self.button(W / 2 + bw / 2 + 0.5 * u, y, "Save", lambda: self.save_settings(fields), font=self.f_label, size=(bw, bh))
+        self.grace_line()
 
-        buttons = tk.Frame(body, bg=theme.BG)
-        buttons.grid(row=8, column=0, columnspan=2, pady=(20, 0))
-        button(buttons, "Back", lambda: self.show_prompt(), font=theme.BODY).pack(side="left", padx=8)
-        button(buttons, "Save", lambda: self.save_settings(action.get(), fields), primary=True,
-               font=theme.BODY).pack(side="left", padx=8)
-
-    def save_settings(self, action, fields):
+    def save_settings(self, fields):
         try:
             changes = {
-                "end_action": action,
+                "end_action": self.pending_action,
                 "presets_min": [int(p) for p in fields["presets_min"].get().replace(" ", "").split(",") if p],
                 "max_minutes": int(fields["max_minutes"].get()),
                 "warn_seconds": int(fields["warn_seconds"].get()),
@@ -217,31 +366,46 @@ class App:
         self.session = state["session"]
         self.show_prompt()
 
-    # ---- countdown ---------------------------------------------------------
+    # ---- countdown chip ----------------------------------------------------
 
     def show_countdown(self):
-        self.root.attributes("-fullscreen", False)
-        self.root.overrideredirect(True)
-        self.root.attributes("-topmost", True)
+        r = self.root
+        if self.canvas:
+            self.clear()
+            self.canvas.destroy()
+            self.canvas = None
+        r.attributes("-fullscreen", False)
+        r.overrideredirect(True)
+        r.attributes("-topmost", True)
         settings = store.load(self.home)["settings"]
-        body = self.clear()
-        body.pack(fill="both", expand=True)
-        text = label(body, "", theme.CLOCK, padx=16, pady=10)
-        text.pack(fill="both", expand=True)
-
-        w, h = 300, 48
-        self.root.geometry(f"{w}x{h}+{self.root.winfo_screenwidth() - w - 16}+{self.root.winfo_screenheight() - h - 64}")
+        W, H = r.winfo_screenwidth(), r.winfo_screenheight()
+        k = W / 1366
+        f = tkfont.Font(r, family=family(r, theme.SANS_SEMIBOLD), size=-round(theme.CHIP_FONT * k))
         verb = action_phrase(self.session["end_action"], soon=True)
         prefix = "DRY RUN · " if self.os.dry_run else ""
+        longest = max(f.measure(f"{prefix}{verb} in 0:00"),
+                      f.measure(f"{prefix}{fmt(self.session['minutes'] * 60)} left"))
+        d, pad_l, gap, pad_r = round(theme.CHIP_DOT * k), round(18 * k), round(10 * k), round(24 * k)
+        w, h = int(pad_l + d + gap + longest + pad_r), round(theme.CHIP_H * k)
+        r.geometry(f"{w}x{h}+{W - w - round(16 * k)}+{H - h - round(64 * k)}")
+
+        c = tk.Canvas(r, width=w, height=h, bg=theme.CREAM, highlightthickness=0, bd=0)
+        c.pack(fill="both", expand=True)
+        dots = {False: scene.dot(r, d, theme.SUN), True: scene.dot(r, d, theme.ON_TERRACOTTA)}
+        self.images["chip-dots"] = dots
+        dot = c.create_image(pad_l + d / 2, h / 2, image=dots[False])
+        text = c.create_text(pad_l + d + gap, h / 2, anchor="w", font=f, fill=theme.INK)
+        r.update_idletasks()
+        round_window(r, w, h)
 
         def status(left):
             warn = left <= settings["warn_seconds"]
-            bg, fg = (theme.WARN_BG, theme.WARN_TEXT) if warn else (theme.BG, theme.TEXT)
-            msg = f"{verb} in {fmt(left)}" if warn else f"{fmt(left)} left"
-            body.config(bg=bg)
-            text.config(text=prefix + msg, bg=bg, fg=fg)
+            c.config(bg=theme.TERRACOTTA if warn else theme.CREAM)
+            c.itemconfig(dot, image=dots[warn])
+            c.itemconfig(text, fill=theme.ON_TERRACOTTA if warn else theme.INK,
+                         text=prefix + (f"{verb} in {fmt(left)}" if warn else f"{fmt(left)} left"))
             if warn:
-                self.root.lift()
+                r.lift()
         self.status = status
 
 

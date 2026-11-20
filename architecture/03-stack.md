@@ -13,6 +13,8 @@
 | Packaging | none (`python -m cutoff`) | No build step until behaviour is settled. |
 | Tests | `unittest`; OS calls behind `RealOS`/`DryRunOS` and an injectable `run` | Tests never lock the laptop or touch real tasks. |
 | Design tokens | `cutoff/theme.py` | One place for colors/fonts. |
+| Anti-aliased drawing | Windows GDI+ via `ctypes` (`cutoff/gdiplus.py`), images handed to Tk as PPM/PNG | Tk canvas shapes are jagged; GDI+ ships with Windows (added 2026-11-20 for the Sunrise look). |
+| Fonts | Sitka Display (question), Segoe UI Variable (text); both ship with Windows 11 | No font files to bundle. |
 
 Allowed external runtime dependencies: **none**.
 

@@ -32,6 +32,15 @@ Work top-down. Each group points to its `docs/` file.
 ## 5. Tooling: `docs/tooling.md`
 - [x] Screenshot helper: crop to one window/region, print the delivered image size
 
+## 6. Sunrise look: `docs/ui.md`, `docs/scene.md`
+- [x] Anti-aliased drawing layer (GDI+), scene with animated turbines, pill buttons/fields
+- [x] Prompt, settings, countdown chip, warning rebuilt in the G1 look
+- [x] Tests: geometry + anti-aliasing; click flow re-verified in dry-run
+- [x] Screenshot all four screens on the unlocked laptop and compare with the G1 mock (fixed: Other-row spacing, settings rows vs turbine blades)
+- [x] Human: looked at it ("seems to be working")
+- [ ] Prompt CPU is 5–7% of one core (target was ~2%); only while the prompt is up. Revisit if it matters.
+- [ ] Timer: move from the corner chip to the taskbar (spec pending)
+
 ## Later (not started)
 - [ ] Single .exe packaging, if wanted
 - [ ] History/stats view

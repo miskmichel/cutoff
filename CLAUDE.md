@@ -49,7 +49,7 @@ Agree on the observable outcome before code. Behaviour words mean what the human
 `main` = production. Parallel work goes in its own `git worktree` with its own `--home` (task names follow the home automatically); never `git checkout` another branch inside the production checkout. Merge back often.
 
 ## Stack
-Python 3.13 standard library only: tkinter UI, JSON state file, `unittest` tests (`python -m unittest discover -s tests -t .`). Windows Task Scheduler (`schtasks /XML`) does enforcement and launch; end actions via `LockWorkStation` / `shutdown`. No build step, no packaging yet. Allowed external runtime dependencies: none (adding one needs the human's yes). Design tokens (colors, fonts) live in `cutoff/theme.py`; no literal colors elsewhere. Dev runs always use `--dry-run` and a scratch `--home`. Details: §3.
+Python 3.13 standard library only: tkinter UI, JSON state file, `unittest` tests (`python -m unittest discover -s tests -t .`). Windows Task Scheduler (`schtasks /XML`) does enforcement and launch; end actions via `LockWorkStation` / `shutdown`. Art and rounded shapes are drawn anti-aliased with GDI+ via `ctypes` (`cutoff/gdiplus.py`), never with raw Tk canvas shapes. No build step, no packaging yet. Allowed external runtime dependencies: none (adding one needs the human's yes). Design tokens (colors, fonts) live in `cutoff/theme.py`; no literal colors elsewhere. Dev runs always use `--dry-run` and a scratch `--home`. Details: §3.
 
 ## Agents
 Subagents only when the human explicitly asks; default is coding on the main thread. Spawned subagents always run on Sonnet (`model: sonnet`); the main thread keeps its own model. Available: `.claude/agents/code-reviewer.md`.
