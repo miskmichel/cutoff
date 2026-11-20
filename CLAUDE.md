@@ -61,7 +61,8 @@ Subagents only when the human explicitly asks; default is coding on the main thr
 - When I flag one thing as inconsistent, change THAT thing to match the rest, not the rest to match it.
 - Once a multi-step process is agreed, run it to the deliverable; stop only for a real decision of mine (pick, price, scope). Spec-before-code still holds.
 - Asked for design options: several working options on one plain HTML page, with a recommendation.
-- My words / product taste: none recorded yet; add here (or `docs/working-with-me.md` if long) as misunderstandings happen.
+- Product taste: solarpunk, clean, good vibes; must look polished and professional. Noisy generated art (random pixels/blocks) reads as amateur; use few, deliberate, smooth shapes or real art.
+- My words: none recorded yet; add here (or `docs/working-with-me.md` if long) as misunderstandings happen.
 
 ## Size cap
 Hard cap 8,000 characters. Run `wc -c CLAUDE.md` before committing a change to it; if over, cut before committing. Adding a rule usually means removing or tightening another. Rules only: no examples, history or narrative here; evidence goes in the changelog or docs.

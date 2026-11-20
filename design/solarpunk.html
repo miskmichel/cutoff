@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cutoff solarpunk plates</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #ecebe6; color: #1e2b26; font: 15px/1.55 "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 36px 16px 80px; }
+  h1 { margin: 0 0 6px; font: 600 28px "Segoe UI Variable Display", "Segoe UI"; }
+  .lede { margin: 0; color: #56625b; max-width: 72ch; }
+  .rec { margin: 20px 0 32px; padding: 14px 18px; background: #fff; border-left: 4px solid #e9a23b; border-radius: 0 10px 10px 0; }
+  .plate { background: #fff; padding: 22px; margin: 0 0 30px; border-radius: 16px; }
+  .plate h2 { margin: 0; font: 600 20px "Segoe UI Variable Display", "Segoe UI"; }
+  .plate h2 small { font: 400 14px "Segoe UI"; color: #7a847e; margin-left: 8px; }
+  .mood { margin: 2px 0 16px; color: #56625b; }
+  .meta { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; font-size: 13px; color: #6a746e; margin-top: 12px; }
+  .sw { display: inline-flex; gap: 5px; }
+  .sw i { width: 22px; height: 22px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+
+  /* ---- mock screen ---- */
+  .screen { container-type: inline-size; position: relative; aspect-ratio: 16 / 9; width: 100%; overflow: hidden; border-radius: 10px; }
+  .screen > svg.art { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .layer { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; }
+  .topbar { position: absolute; top: 2.6cqw; left: 3.4cqw; right: 3.4cqw; display: flex; justify-content: space-between; align-items: center;
+            font: 600 1cqw "Segoe UI Variable Text", "Segoe UI"; letter-spacing: .22em; }
+  .topbar button { font: 500 1cqw "Segoe UI Variable Text", "Segoe UI"; letter-spacing: .04em; background: none; border: 0; cursor: pointer; color: inherit; opacity: .75; padding: .4cqw .8cqw; border-radius: 99px; }
+  .topbar button:hover { opacity: 1; background: rgba(0,0,0,.06); }
+  .mark { display: inline-flex; align-items: center; gap: .7cqw; }
+  .mark svg { width: 1.5cqw; height: 1.5cqw; }
+  .q { margin: 0; font-family: "Sitka Display", "Sitka Heading", Georgia, serif; font-weight: 400; line-height: 1.08; letter-spacing: -.01em; text-align: center; }
+  .sub { margin: 1.1cqw 0 2.6cqw; font: 400 1.25cqw "Segoe UI Variable Text", "Segoe UI"; text-align: center; }
+  .presets { display: flex; gap: 1cqw; }
+  .pill { font: 600 1.35cqw "Segoe UI Variable Text", "Segoe UI"; padding: 1cqw 2.3cqw; border-radius: 99px; border: 0; cursor: pointer;
+          transition: transform .12s ease, background .12s ease; }
+  .pill:hover { transform: translateY(-1px); }
+  .other { margin-top: 1.6cqw; display: flex; align-items: center; gap: .7cqw; font: 400 1.05cqw "Segoe UI Variable Text", "Segoe UI"; }
+  .other input { width: 5cqw; font: 600 1.2cqw "Segoe UI Variable Text", "Segoe UI"; padding: .55cqw .4cqw; text-align: center; border-radius: 99px; outline: none; }
+  .other .go { font: 600 1.05cqw "Segoe UI Variable Text", "Segoe UI"; padding: .6cqw 1.4cqw; border-radius: 99px; cursor: pointer; background: none; }
+  .grace { font: 400 1.05cqw "Segoe UI Variable Text", "Segoe UI"; display: inline-flex; align-items: center; gap: .6cqw; }
+  .grace::before { content: ""; width: .6cqw; height: .6cqw; border-radius: 50%; background: currentColor; opacity: .8; }
+
+  /* ---- chips over a video ---- */
+  .video { margin-top: 14px; height: 116px; border-radius: 10px; background: linear-gradient(120deg, #2a3b4d, #59422f 60%, #1c2a22);
+           position: relative; display: flex; justify-content: flex-end; align-items: flex-end; gap: 12px; padding: 14px; flex-wrap: wrap; }
+  .video::before { content: "▶  some video"; position: absolute; left: 16px; top: 12px; color: rgba(255,255,255,.55); font-size: 13px; }
+  .chip { height: 46px; min-width: 220px; padding: 0 22px 0 18px; border-radius: 99px; display: inline-flex; align-items: center; gap: 10px;
+          font: 600 17px "Segoe UI Variable Text", "Segoe UI"; font-variant-numeric: tabular-nums; }
+  .chip .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+  @media (max-width: 680px) { .chip { min-width: 0; flex: 1; } }
+
+  /* ---- G1 Sunrise ---- */
+  .g1 .screen { background: #f6f1e4; color: #1f3a30; }
+  .g1 .layer { padding-top: 11cqw; }
+  .g1 .q { font-size: 4.4cqw; color: #1f3a30; }
+  .g1 .sub { color: #5f6f64; }
+  .g1 .pill { background: #2f5d50; color: #f6f1e4; }
+  .g1 .pill:hover { background: #24493f; }
+  .g1 .other { color: #5f6f64; }
+  .g1 .other input { background: #fffaf0; border: 1px solid #d8d0bd; color: #1f3a30; }
+  .g1 .other .go { border: 1px solid #2f5d50; color: #2f5d50; }
+  .g1 .grace { position: absolute; bottom: 2.6cqw; color: #eef3e6; }
+  .g1 .chip.run { background: #f6f1e4; color: #1f3a30; } .g1 .chip.run .dot { background: #f2b544; }
+  .g1 .chip.warn { background: #d7653f; color: #fff6ea; } .g1 .chip.warn .dot { background: #fff6ea; }
+  .turbine .blades { transform-box: fill-box; transform-origin: 50% 50%; animation: spin 9s linear infinite; }
+  .turbine.slow .blades { animation-duration: 13s; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---- G2 Greenhouse ---- */
+  .g2 .screen { background: #1b332c; color: #f3ead6; }
+  .g2 .layer { padding-top: 15.5cqw; }
+  .g2 .q { font-size: 3.5cqw; color: #f3ead6; }
+  .g2 .sub { color: #a9bfae; }
+  .g2 .pill { background: transparent; color: #f0d48a; box-shadow: inset 0 0 0 1.5px #d9b45a; }
+  .g2 .pill:hover { background: #d9b45a; color: #1b332c; }
+  .g2 .other { color: #a9bfae; }
+  .g2 .other input { background: #23413a; border: 1px solid #3f5f54; color: #f3ead6; }
+  .g2 .other .go { border: 1px solid #3f5f54; color: #f3ead6; }
+  .g2 .grace { margin-top: 2.2cqw; color: #a9bfae; }
+  .g2 .chip.run { background: #1b332c; color: #f3ead6; box-shadow: inset 0 0 0 1px #3f5f54; } .g2 .chip.run .dot { background: #d9b45a; }
+  .g2 .chip.warn { background: #e2874f; color: #1b332c; } .g2 .chip.warn .dot { background: #1b332c; }
+
+  /* ---- G3 Garden ---- */
+  .g3 .screen { background: #e3ede4; color: #1f3a30; }
+  .g3 .layer { justify-content: center; }
+  .g3 .card { position: relative; background: #fffdf7; border-radius: 2.2cqw; padding: 3.4cqw 5cqw 2.6cqw; display: flex; flex-direction: column; align-items: center;
+              box-shadow: 0 .15cqw 0 #cfdccf; }
+  .g3 .q { font-size: 3.1cqw; color: #1f3a30; }
+  .g3 .sub { color: #66766b; margin-bottom: 2.2cqw; }
+  .g3 .pill { background: #3d7a5c; color: #fffdf7; }
+  .g3 .pill:hover { background: #326650; }
+  .g3 .other { color: #66766b; }
+  .g3 .other input { background: #f1f4ec; border: 1px solid #d6e0d4; color: #1f3a30; }
+  .g3 .other .go { border: 1px solid #3d7a5c; color: #3d7a5c; }
+  .g3 .grace { margin-top: 2cqw; color: #66766b; }
+  .g3 .chip.run { background: #fffdf7; color: #1f3a30; } .g3 .chip.run .dot { background: #3d7a5c; }
+  .g3 .chip.warn { background: #d7653f; color: #fffdf7; } .g3 .chip.warn .dot { background: #fffdf7; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cutoff: solarpunk plates</h1>
+  <p class="lede">Clean, optimistic, sunny: nature and green tech side by side. Each plate shows the full-screen prompt and, below it, the countdown and warning chips over a video. The mocks work: click a preset and the countdown restarts from it. The art is a few deliberate vector shapes, with no noise or textures.</p>
+  <div class="rec"><b>Recommendation: G1 · Sunrise.</b> It's the most "good vibes" of the three: a warm cream sky, a sun coming up behind green hills, two slow wind turbines. The question sits in clean open space above the art, so it's calm and easy to read. G2 is more elegant and evening-like; G3 is the friendliest and most "app-like".</div>
+
+  <!-- G1 -->
+  <section class="plate g1">
+    <h2>G1 · Sunrise <small>recommended</small></h2>
+    <p class="mood">Cream sky, a golden sun rising behind layered hills, two wind turbines turning slowly. A serif question in deep green, rounded green buttons.</p>
+    <div class="screen">
+      <svg class="art" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <circle cx="1290" cy="640" r="215" fill="#f6e3b5"/>
+        <circle cx="1290" cy="640" r="150" fill="#f2b544"/>
+        <path d="M0,640 C300,560 520,610 800,646 C1080,682 1300,575 1600,605 L1600,900 L0,900 Z" fill="#c9dabd"/>
+        <g class="turbine slow" stroke="#5c8a6c" stroke-linecap="round">
+          <line x1="300" y1="602" x2="300" y2="470" stroke-width="5"/>
+          <g class="blades"><path d="M300,470 L300,400 M300,470 L239,505 M300,470 L361,505" stroke-width="5"/><circle cx="300" cy="470" r="70" fill="none" stroke="none"/></g>
+          <circle cx="300" cy="470" r="7" fill="#5c8a6c" stroke="none"/>
+        </g>
+        <path d="M0,722 C260,652 560,694 820,732 C1080,770 1340,684 1600,704 L1600,900 L0,900 Z" fill="#93b88c"/>
+        <g class="turbine" stroke="#2f5d50" stroke-linecap="round">
+          <line x1="470" y1="700" x2="470" y2="520" stroke-width="6"/>
+          <g class="blades"><path d="M470,520 L470,428 M470,520 L390,566 M470,520 L550,566" stroke-width="6"/><circle cx="470" cy="520" r="92" fill="none" stroke="none"/></g>
+          <circle cx="470" cy="520" r="9" fill="#2f5d50" stroke="none"/>
+        </g>
+        <path d="M0,808 C320,748 640,786 900,806 C1160,826 1400,776 1600,786 L1600,900 L0,900 Z" fill="#3f6e57"/>
+      </svg>
+      <div class="topbar"><span class="mark"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="5" fill="#f2b544"/><circle cx="10" cy="10" r="9" fill="none" stroke="#f2b544" stroke-width="1.5"/></svg>CUTOFF</span><button>Settings</button></div>
+      <div class="layer">
+        <h3 class="q">How long will you use this laptop?</h3>
+        <p class="sub">Decide now, while you're fresh. At zero, it locks.</p>
+        <div class="presets"></div>
+        <div class="other">Other <input aria-label="minutes"> min · max 60 <button class="go">Start</button></div>
+        <div class="grace" data-grace></div>
+      </div>
+    </div>
+    <div class="video"><div class="chip run"><span class="dot"></span><span></span></div><div class="chip warn"><span class="dot"></span><span></span></div></div>
+    <div class="meta"><span class="sw"><i style="background:#f6f1e4"></i><i style="background:#f2b544"></i><i style="background:#c9dabd"></i><i style="background:#93b88c"></i><i style="background:#3f6e57"></i><i style="background:#2f5d50"></i><i style="background:#d7653f"></i></span><span>Sitka Display (question) · Segoe UI Variable (text)</span></div>
+  </section>
+
+  <!-- G2 -->
+  <section class="plate g2">
+    <h2>G2 · Greenhouse</h2>
+    <p class="mood">Deep evergreen with fine gold line art: a greenhouse arch, a small sun, leaves growing at its base. Calm, elegant, a bit Art Nouveau.</p>
+    <div class="screen">
+      <svg class="art" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" fill="none" stroke-linecap="round">
+        <path d="M470,836 V430 A330,330 0 0 1 1130,430 V836" stroke="#d9b45a" stroke-width="2.5"/>
+        <path d="M500,836 V434 A300,300 0 0 1 1100,434 V836" stroke="#7e7445" stroke-width="1.5"/>
+        <path d="M330,836 H1270" stroke="#d9b45a" stroke-width="2"/>
+        <g transform="translate(800,196)">
+          <circle r="22" fill="#d9b45a" stroke="none"/>
+          <g stroke="#d9b45a" stroke-width="2.5"><path d="M0,-36 V-48 M0,36 V48 M-36,0 H-48 M36,0 H48 M25,-25 L34,-34 M-25,25 L-34,34 M25,25 L34,34 M-25,-25 L-34,-34"/></g>
+        </g>
+        <g stroke="#d9b45a" stroke-width="2">
+          <path d="M470,836 C430,760 400,720 360,690"/>
+          <path d="M360,690 C330,650 360,610 400,620 C410,660 395,690 360,690 Z" fill="#244a3f"/>
+          <path d="M420,760 C380,740 350,750 330,770 C360,795 395,790 420,760 Z" fill="#244a3f"/>
+          <path d="M1130,836 C1170,760 1200,720 1240,690"/>
+          <path d="M1240,690 C1270,650 1240,610 1200,620 C1190,660 1205,690 1240,690 Z" fill="#244a3f"/>
+          <path d="M1180,760 C1220,740 1250,750 1270,770 C1240,795 1205,790 1180,760 Z" fill="#244a3f"/>
+        </g>
+      </svg>
+      <div class="topbar" style="color:#d9b45a"><span class="mark">CUTOFF</span><button style="color:#f3ead6">Settings</button></div>
+      <div class="layer">
+        <h3 class="q">How long will you<br>use this laptop?</h3>
+        <p class="sub">Decide now. At zero, it locks.</p>
+        <div class="presets"></div>
+        <div class="other">Other <input aria-label="minutes"> min <button class="go">Start</button></div>
+        <div class="grace" data-grace></div>
+      </div>
+    </div>
+    <div class="video"><div class="chip run"><span class="dot"></span><span></span></div><div class="chip warn"><span class="dot"></span><span></span></div></div>
+    <div class="meta"><span class="sw"><i style="background:#1b332c"></i><i style="background:#244a3f"></i><i style="background:#d9b45a"></i><i style="background:#f3ead6"></i><i style="background:#a9bfae"></i><i style="background:#e2874f"></i></span><span>Sitka Display (question) · Segoe UI Variable (text)</span></div>
+  </section>
+
+  <!-- G3 -->
+  <section class="plate g3">
+    <h2>G3 · Garden</h2>
+    <p class="mood">Soft sage background with big leaves in the corners and a warm sun, the question on a rounded paper card. The friendliest, most "app-like" option.</p>
+    <div class="screen">
+      <svg class="art" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <circle cx="1390" cy="170" r="105" fill="#f2c46b"/>
+        <g transform="translate(-40,980) rotate(-50)"><path d="M0,0 C120,-170 420,-170 560,0 C420,170 120,170 0,0 Z" fill="#9cc29a"/><path d="M20,0 H520" stroke="#e3ede4" stroke-width="5" opacity=".7"/></g>
+        <g transform="translate(60,960) rotate(-20)"><path d="M0,0 C100,-130 330,-130 440,0 C330,130 100,130 0,0 Z" fill="#3d7a5c"/><path d="M20,0 H410" stroke="#9cc29a" stroke-width="4"/></g>
+        <g transform="translate(-60,820) rotate(-80)"><path d="M0,0 C80,-100 260,-100 340,0 C260,100 80,100 0,0 Z" fill="#6ea37a"/><path d="M16,0 H320" stroke="#c9dfc5" stroke-width="4"/></g>
+        <g transform="translate(1660,980) rotate(-140)"><path d="M0,0 C110,-150 380,-150 500,0 C380,150 110,150 0,0 Z" fill="#6ea37a"/><path d="M20,0 H470" stroke="#c9dfc5" stroke-width="4"/></g>
+        <g transform="translate(1640,860) rotate(-165)"><path d="M0,0 C80,-110 270,-110 360,0 C270,110 80,110 0,0 Z" fill="#3d7a5c"/><path d="M16,0 H340" stroke="#9cc29a" stroke-width="4"/></g>
+      </svg>
+      <div class="topbar"><span class="mark">CUTOFF</span><button>Settings</button></div>
+      <div class="layer">
+        <div class="card">
+          <h3 class="q">How long will you use this laptop?</h3>
+          <p class="sub">Pick now. At zero, it locks.</p>
+          <div class="presets"></div>
+          <div class="other">Other <input aria-label="minutes"> min · max 60 <button class="go">Start</button></div>
+          <div class="grace" data-grace></div>
+        </div>
+      </div>
+    </div>
+    <div class="video"><div class="chip run"><span class="dot"></span><span></span></div><div class="chip warn"><span class="dot"></span><span></span></div></div>
+    <div class="meta"><span class="sw"><i style="background:#e3ede4"></i><i style="background:#fffdf7"></i><i style="background:#9cc29a"></i><i style="background:#3d7a5c"></i><i style="background:#f2c46b"></i><i style="background:#d7653f"></i></span><span>Sitka Display (question) · Segoe UI Variable (text)</span></div>
+  </section>
+</main>
+<script>
+const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const plates = [...document.querySelectorAll(".plate")].map(plate => {
+  const st = { run: 14 * 60 + 32, warn: 45, grace: 118 };
+  const presets = plate.querySelector(".presets");
+  [10, 15, 25].forEach(m => {
+    const b = document.createElement("button");
+    b.className = "pill"; b.textContent = `${m} min`;
+    b.onclick = () => { st.run = m * 60; };
+    presets.appendChild(b);
+  });
+  const input = plate.querySelector(".other input");
+  plate.querySelector(".go").onclick = () => { const m = parseInt(input.value, 10); if (m >= 1 && m <= 60) st.run = m * 60; };
+  return { plate, st };
+});
+function render() {
+  for (const { plate, st } of plates) {
+    plate.querySelector(".chip.run span:last-child").textContent = `${fmt(st.run)} left`;
+    plate.querySelector(".chip.warn span:last-child").textContent = `Locking in ${fmt(st.warn)}`;
+    plate.querySelector("[data-grace]").textContent = `Locks in ${fmt(st.grace)} if you don't choose`;
+  }
+}
+setInterval(() => {
+  for (const { st } of plates) {
+    st.run = st.run > 0 ? st.run - 1 : 14 * 60 + 32;
+    st.warn = st.warn > 0 ? st.warn - 1 : 59;
+    st.grace = st.grace > 0 ? st.grace - 1 : 120;
+  }
+  render();
+}, 1000);
+render();
+</script>
+</body>
+</html>
