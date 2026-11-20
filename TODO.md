@@ -5,7 +5,7 @@ Work top-down. Each group points to its `docs/` file (created when its code land
 ## 0. Decisions
 - [ ] Approve stack (§3), then write the Stack paragraph in CLAUDE.md
 - [ ] Confirm name ("Timebox" is a working name)
-- [ ] Confirm default end action: lock (proposed) or shutdown
+- [x] End action: user-configurable in Settings (lock or shutdown), default lock
 
 ## 1. Store: `docs/store.md`
 - [ ] Load/save state.json atomically, defaults on first run (§2)
@@ -22,7 +22,7 @@ Work top-down. Each group points to its `docs/` file (created when its code land
 - [ ] Full-screen limit prompt (presets + custom, capped by `max_minutes`)
 - [ ] Countdown window
 - [ ] Pre-end warning
-- [ ] Settings (only when no session is running)
+- [ ] Settings (only when no session is running): end action lock/shutdown, presets, max minutes, warning time
 
 ## 4. Install: `docs/install.md`
 - [ ] Register logon + unlock launch tasks
