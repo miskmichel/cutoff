@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cutoff design plates</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e7e5e1; color: #1f1f1f; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 16px 80px; }
+  header h1 { margin: 0 0 4px; font-size: 26px; }
+  header p { margin: 4px 0; color: #555; max-width: 70ch; }
+  .rec { margin: 18px 0 28px; padding: 14px 16px; background: #fff; border-left: 4px solid #ff5a1f; }
+  .plate { background: #fff; padding: 20px; margin: 0 0 28px; border: 1px solid #d6d3ce; }
+  .plate > h2 { margin: 0; font-size: 20px; }
+  .plate > h2 small { font-weight: 400; color: #777; font-size: 14px; margin-left: 8px; }
+  .mood { margin: 2px 0 14px; color: #555; }
+  .row { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; font-size: 13px; color: #555; margin-top: 12px; }
+  .sw { display: inline-flex; gap: 4px; }
+  .sw i { width: 22px; height: 22px; display: inline-block; border: 1px solid rgba(0,0,0,.15); }
+  .note { font-size: 13px; color: #666; margin-top: 6px; }
+
+  /* ---- mock screen (scales with its width) ---- */
+  .screen { container-type: inline-size; aspect-ratio: 16 / 9; width: 100%; position: relative;
+            background: var(--bg); color: var(--text); font-family: var(--body); overflow: hidden;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .kicker { font-size: 1.1cqw; letter-spacing: .25em; color: var(--muted); font-family: var(--kickerf, var(--body)); }
+  .q { margin: .6cqw 0 2.4cqw; font: var(--qweight, 700) var(--qsize, 2.8cqw)/1.15 var(--head); color: var(--text);
+       letter-spacing: var(--qtrack, 0); text-transform: var(--qcase, none); }
+  .sub { margin: -1.6cqw 0 2.4cqw; font-size: 1.2cqw; color: var(--muted); }
+  .presets { display: flex; gap: 1.2cqw; }
+  .presets button { font: var(--bweight, 700) var(--bsize, 1.55cqw) var(--btnf, var(--body)); padding: var(--bpad, 1cqw 1.8cqw);
+       background: var(--accent); color: var(--accent-text); border: var(--bborder, 0); cursor: pointer; min-width: var(--bmin, 0); }
+  .presets button:hover { background: var(--accent-hover); }
+  .presets button .unit { display: var(--unitdisp, inline); font-size: .4em; letter-spacing: .15em; opacity: .8; }
+  .other { margin-top: 1.8cqw; display: flex; align-items: center; gap: .7cqw; font-size: 1.05cqw; color: var(--muted); }
+  .other input { width: 4.5cqw; font: 700 1.4cqw var(--btnf, var(--body)); padding: .5cqw; text-align: center;
+       background: var(--surface); color: var(--text); border: var(--inborder, 0); outline: none; }
+  .ghost { font: 1.05cqw var(--btnf, var(--body)); padding: .7cqw 1.4cqw; background: var(--surface); color: var(--text);
+       border: var(--gborder, 0); cursor: pointer; }
+  .ghost:hover { background: var(--surface-hover); }
+  .grace { margin-top: 2cqw; font-size: 1.05cqw; color: var(--muted); min-height: 1.4em; }
+  .link { margin-top: 2cqw; font: .9cqw var(--btnf, var(--body)); padding: .6cqw 1.2cqw; background: transparent; color: var(--muted);
+       border: var(--gborder, 0); cursor: pointer; text-decoration: var(--linkdeco, none); }
+
+  /* ---- chips over a fake video ---- */
+  .video { position: relative; height: 120px; background: linear-gradient(120deg, #2a3b4d, #59422f 60%, #1c2a22);
+           display: flex; justify-content: flex-end; align-items: flex-end; gap: 14px; padding: 14px; flex-wrap: wrap; }
+  .video::before { content: "▶  some video"; position: absolute; left: 16px; top: 12px; color: rgba(255,255,255,.55); font-size: 13px; }
+  .chip { width: 300px; height: 48px; display: flex; align-items: center; justify-content: center;
+          background: var(--chip-bg, var(--bg)); color: var(--chip-text, var(--text)); font: var(--chipf);
+          border: var(--chipborder, 0); letter-spacing: var(--chiptrack, 0); }
+  .chip.warn { background: var(--warn-bg); color: var(--warn-text); border: 0; }
+  @media (max-width: 680px) { .chip { width: 100%; } }
+
+  /* ---- themes: tokens map 1:1 onto cutoff/theme.py ---- */
+  .t-midnight { --bg:#14161a; --surface:#1f232a; --surface-hover:#2b313b; --text:#eceff4; --muted:#9aa3b2;
+    --accent:#5b9cff; --accent-hover:#79afff; --accent-text:#0b1220; --warn-bg:#b3261e; --warn-text:#fff;
+    --body:"Segoe UI"; --head:"Segoe UI"; --chipf:700 19px "Segoe UI"; }
+
+  .t-paper { --bg:#f4efe6; --surface:#e8e0d2; --surface-hover:#ddd3c2; --text:#1d1b18; --muted:#7a7166;
+    --accent:#1d1b18; --accent-hover:#3a352f; --accent-text:#f4efe6; --warn-bg:#c2532c; --warn-text:#fff8f0;
+    --body:"Segoe UI"; --head:Georgia; --qweight:400; --qsize:3.2cqw; --bweight:600;
+    --bpad:1cqw 2.2cqw; --linkdeco:underline; --chipf:600 19px Georgia; --chipborder:1px solid #1d1b18; }
+
+  .t-terminal { --bg:#0a0e0a; --surface:#111a12; --surface-hover:#1a281c; --text:#8dfca8; --muted:#4f8f5f;
+    --accent:#0a0e0a; --accent-hover:#12301b; --accent-text:#8dfca8; --warn-bg:#ffb000; --warn-text:#0a0e0a;
+    --body:Consolas, monospace; --head:Consolas, monospace; --qweight:400; --qsize:2.4cqw; --bweight:400;
+    --bborder:1px solid #8dfca8; --inborder:1px solid #4f8f5f; --gborder:1px solid #4f8f5f;
+    --chipf:400 18px Consolas, monospace; --chipborder:1px solid #8dfca8; }
+
+  .t-signal { --bg:#0b0b0b; --surface:#1c1c1c; --surface-hover:#2a2a2a; --text:#f5f5f5; --muted:#8a8a8a;
+    --accent:#f5f5f5; --accent-hover:#ff5a1f; --accent-text:#0b0b0b; --warn-bg:#ff5a1f; --warn-text:#0b0b0b;
+    --body:"Segoe UI"; --head:"Bahnschrift SemiBold Condensed", Bahnschrift, "Arial Narrow", sans-serif;
+    --btnf:"Bahnschrift SemiBold Condensed", Bahnschrift, sans-serif; --kickerf:Bahnschrift, sans-serif;
+    --qsize:7cqw; --qcase:uppercase; --qtrack:.02em; --bsize:4.4cqw; --bweight:600; --bpad:.6cqw 2.4cqw; --bmin:11cqw;
+    --unitdisp:block; --chipf:600 24px "Bahnschrift SemiBold Condensed", Bahnschrift, sans-serif; --chiptrack:.04em; }
+
+  .t-fog { --bg:#e9edf1; --surface:#dbe2e8; --surface-hover:#ccd5de; --text:#26313d; --muted:#6c7a88;
+    --accent:#0f8b8d; --accent-hover:#0c7375; --accent-text:#ffffff; --warn-bg:#d94b3d; --warn-text:#fff;
+    --body:"Segoe UI"; --head:"Segoe UI Light", "Segoe UI"; --qweight:300; --qsize:3.4cqw; --bweight:600;
+    --chipf:600 19px "Segoe UI"; --chip-bg:#ffffff; --chipborder:1px solid #ccd5de; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Cutoff: design plates</h1>
+  <p>Five looks for the same three moments: the full-screen <b>prompt</b>, the <b>countdown</b> chip in the corner, and the red-zone <b>warning</b> chip. The mocks work: click a preset and its countdown restarts from that number.</p>
+  <p>Every option uses flat colors and fonts that come with Windows, so tkinter can match it exactly. Pick one by its letter, or mix them (e.g. "B with D's chip").</p>
+</header>
+
+<div class="rec"><b>Recommendation: D, Signal.</b> The decision is a number, so the numbers are the biggest thing on the screen, and the question is short enough to read in one glance when you're tired. Its dark chip stays quiet over a video, and the orange warning can't be missed. If you'd rather it feel gentle than firm, pick <b>B, Paper</b>.</div>
+
+<section class="plate" data-theme="t-midnight">
+  <h2>A · Midnight <small>current build</small></h2>
+  <p class="mood">Neutral dark, blue accent. Safe, a bit generic.</p>
+</section>
+<section class="plate" data-theme="t-paper">
+  <h2>B · Paper</h2>
+  <p class="mood">Warm, calm, editorial: a serif question on paper, ink buttons, terracotta warning. Feels like a note to yourself.</p>
+</section>
+<section class="plate" data-theme="t-terminal">
+  <h2>C · Terminal</h2>
+  <p class="mood">Green-on-black monospace with outlined buttons and an amber warning. Nerdy and focused.</p>
+</section>
+<section class="plate" data-theme="t-signal">
+  <h2>D · Signal <small>recommended</small></h2>
+  <p class="mood">Black, white, one signal orange. Huge condensed type: the question is two words and the numbers fill the buttons. Firm.</p>
+</section>
+<section class="plate" data-theme="t-fog">
+  <h2>E · Fog</h2>
+  <p class="mood">Light and airy: a thin title, a teal accent, and a white chip. The softest option.</p>
+</section>
+</main>
+
+<template id="mock">
+  <div class="row">
+    <div class="screen">
+      <div class="kicker">CUTOFF</div>
+      <h3 class="q"></h3>
+      <div class="sub"></div>
+      <div class="presets"></div>
+      <div class="other"><span>Other:</span><input value="" aria-label="minutes"><span>min (max 60)</span><button class="ghost">Start</button></div>
+      <div class="grace"></div>
+      <button class="link">Settings</button>
+    </div>
+    <div class="video"><div class="chip run"></div><div class="chip warn"></div></div>
+  </div>
+  <div class="meta"><span class="sw"></span><span class="fonts"></span></div>
+</template>
+
+<script>
+const COPY = {
+  "t-midnight": { q: "How long will you use this laptop?", sub: "", btn: m => `${m} min`, run: t => `${t} left`, warn: t => `Locking in ${t}`, grace: t => `Locks in ${t} if you don't choose.`, fonts: "Segoe UI" },
+  "t-paper":    { q: "How long will you use this laptop?", sub: "Decide now, while you're fresh.", btn: m => `${m} minutes`, run: t => `${t} remaining`, warn: t => `Locking in ${t}`, grace: t => `The laptop locks in ${t} if you don't choose.`, fonts: "Georgia (headings, chip) · Segoe UI (text)" },
+  "t-terminal": { q: "> how long will you use this laptop?_", sub: "", btn: m => `[ ${m} min ]`, run: t => `cutoff: ${t} left`, warn: t => `!! LOCK IN ${t}`, grace: t => `auto-lock in ${t} if no choice`, fonts: "Consolas" },
+  "t-signal":   { q: "How long?", sub: "Pick before you start. At zero, the laptop locks.", btn: m => `${m}<span class="unit">MIN</span>`, run: t => `${t} LEFT`, warn: t => `LOCKING IN ${t}`, grace: t => `Locks in ${t} if you don't choose.`, fonts: "Bahnschrift SemiBold Condensed (display) · Segoe UI (text)" },
+  "t-fog":      { q: "How long will you use this laptop?", sub: "", btn: m => `${m} min`, run: t => `${t} left`, warn: t => `Locking in ${t}`, grace: t => `Locks in ${t} if you don't choose.`, fonts: "Segoe UI Light (title) · Segoe UI" },
+};
+const TOKENS = ["--bg", "--surface", "--text", "--muted", "--accent", "--warn-bg"];
+const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const plates = [];
+
+document.querySelectorAll(".plate").forEach(plate => {
+  const theme = plate.dataset.theme, c = COPY[theme];
+  plate.classList.add(theme);
+  plate.appendChild(document.getElementById("mock").content.cloneNode(true));
+  plate.querySelector(".q").textContent = c.q;
+  const sub = plate.querySelector(".sub");
+  if (c.sub) sub.textContent = c.sub; else sub.remove();
+  const state = { run: 14 * 60 + 32, warn: 45, grace: 118 };
+  const presets = plate.querySelector(".presets");
+  [10, 15, 25].forEach(m => {
+    const b = document.createElement("button");
+    b.innerHTML = c.btn(m);
+    b.onclick = () => { state.run = m * 60; };
+    presets.appendChild(b);
+  });
+  const input = plate.querySelector(".other input");
+  plate.querySelector(".ghost").onclick = () => { const m = parseInt(input.value, 10); if (m >= 1 && m <= 60) state.run = m * 60; };
+  const css = getComputedStyle(plate);
+  plate.querySelector(".sw").innerHTML = TOKENS.map(t => `<i title="${t}: ${css.getPropertyValue(t).trim()}" style="background:${css.getPropertyValue(t)}"></i>`).join("");
+  plate.querySelector(".fonts").textContent = "Fonts: " + c.fonts;
+  plates.push({ plate, c, state });
+});
+
+function render() {
+  for (const { plate, c, state } of plates) {
+    plate.querySelector(".chip.run").textContent = c.run(fmt(state.run));
+    plate.querySelector(".chip.warn").textContent = c.warn(fmt(state.warn));
+    plate.querySelector(".grace").textContent = c.grace(fmt(state.grace));
+  }
+}
+setInterval(() => {
+  for (const { state } of plates) {
+    state.run = state.run > 0 ? state.run - 1 : 14 * 60 + 32;
+    state.warn = state.warn > 0 ? state.warn - 1 : 59;
+    state.grace = state.grace > 0 ? state.grace - 1 : 120;
+  }
+  render();
+}, 1000);
+render();
+</script>
+</body>
+</html>
