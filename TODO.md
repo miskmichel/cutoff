@@ -39,7 +39,8 @@ Work top-down. Each group points to its `docs/` file.
 - [x] Screenshot all four screens on the unlocked laptop and compare with the G1 mock (fixed: Other-row spacing, settings rows vs turbine blades)
 - [x] Human: looked at it ("seems to be working")
 - [ ] Prompt CPU is 5–7% of one core (target was ~2%); only while the prompt is up. Revisit if it matters.
-- [ ] Timer: move from the corner chip to the taskbar (spec pending)
+- [x] Timer: tray icon with minutes left; warning pill only in the last minute (`docs/tray.md`)
+- [ ] Human: show the tray icon once (Settings → Taskbar → Other system tray icons → pythonw) and hover to check the text
 
 ## Later (not started)
 - [ ] Single .exe packaging, if wanted

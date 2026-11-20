@@ -4,7 +4,7 @@ import math
 import tkinter as tk
 from tkinter import font as tkfont
 
-from . import enforcer, scene, store, theme
+from . import enforcer, scene, store, theme, tray
 
 MIN_TICK_MS = 50
 ERROR_ALREADY_EXISTS = 183
@@ -23,6 +23,21 @@ def action_phrase(action, soon=False):
     if action == "shutdown":
         return "Shuts down" if not soon else "Shutting down"
     return "Locks" if not soon else "Locking"
+
+
+def icon_label(left, warn):
+    """What the tray icon shows: seconds in the warning (<100 s), else minutes, else hours from 100 min."""
+    s = max(0, math.ceil(left))
+    if warn and s < 100:
+        return str(s)
+    m = math.ceil(s / 60)
+    return f"{m // 60}h" if m >= 100 else str(m)
+
+
+def tooltip(left, session):
+    verb = "shuts down" if session["end_action"] == "shutdown" else "locks"
+    at = store.ends_at(session).astimezone().strftime("%H:%M")
+    return f"Cutoff · {fmt(left)} left · {verb} at {at}"
 
 
 def single_instance(home):
@@ -57,6 +72,7 @@ class App:
         self.widgets = []    # Entry widgets embedded in the stage
         self.images = {}     # rendered shapes, cached and kept alive
         self.buttons = 0
+        self.tray = None     # tray icon while a session runs
 
     # ---- lifecycle ---------------------------------------------------------
 
@@ -81,11 +97,17 @@ class App:
             self.session = session
             self.show_prompt()
         self.tick()
-        self.root.mainloop()
+        try:
+            self.root.mainloop()
+        finally:
+            if self.tray:
+                self.tray.remove()
 
     def tick(self):
         left = store.remaining(self.session, store.now())
         if left <= 0:
+            if self.tray:
+                self.tray.remove()
             enforcer.enforce_if_due(self.home, self.os, session_id=self.session["id"])
             self.root.destroy()
             return
@@ -366,47 +388,65 @@ class App:
         self.session = state["session"]
         self.show_prompt()
 
-    # ---- countdown chip ----------------------------------------------------
+    # ---- running session: tray icon, then the warning chip -----------------
 
     def show_countdown(self):
+        """Nothing on screen; the tray icon counts down. In the last warn_seconds the chip pops up."""
         r = self.root
         if self.canvas:
             self.clear()
             self.canvas.destroy()
             self.canvas = None
         r.attributes("-fullscreen", False)
+        r.withdraw()
+        settings = store.load(self.home)["settings"]
+        self.tray = tray.Tray()
+        size = tray.icon_size()
+        icons, current, chip = {}, [None], [None]
+
+        def status(left):
+            warn = left <= settings["warn_seconds"]
+            key = (icon_label(left, warn), warn)
+            if key not in icons:
+                icons[key] = scene.tray_icon(*key, size)
+            self.tray.show(icons[key], tooltip(left, self.session))
+            if current[0] not in (None, key):  # free the previous icon once it's no longer shown
+                ctypes.windll.user32.DestroyIcon(icons.pop(current[0]))
+            current[0] = key
+            if warn:
+                if chip[0] is None:
+                    chip[0] = self.show_chip()
+                chip[0](left)
+        self.status = status
+
+    def show_chip(self):
+        """The terracotta warning pill, bottom-right, always on top. Returns its update function."""
+        r = self.root
         r.overrideredirect(True)
         r.attributes("-topmost", True)
-        settings = store.load(self.home)["settings"]
         W, H = r.winfo_screenwidth(), r.winfo_screenheight()
         k = W / 1366
         f = tkfont.Font(r, family=family(r, theme.SANS_SEMIBOLD), size=-round(theme.CHIP_FONT * k))
         verb = action_phrase(self.session["end_action"], soon=True)
         prefix = "DRY RUN · " if self.os.dry_run else ""
-        longest = max(f.measure(f"{prefix}{verb} in 0:00"),
-                      f.measure(f"{prefix}{fmt(self.session['minutes'] * 60)} left"))
+        longest = f.measure(f"{prefix}{verb} in 00:00")
         d, pad_l, gap, pad_r = round(theme.CHIP_DOT * k), round(18 * k), round(10 * k), round(24 * k)
         w, h = int(pad_l + d + gap + longest + pad_r), round(theme.CHIP_H * k)
         r.geometry(f"{w}x{h}+{W - w - round(16 * k)}+{H - h - round(64 * k)}")
 
-        c = tk.Canvas(r, width=w, height=h, bg=theme.CREAM, highlightthickness=0, bd=0)
+        c = tk.Canvas(r, width=w, height=h, bg=theme.TERRACOTTA, highlightthickness=0, bd=0)
         c.pack(fill="both", expand=True)
-        dots = {False: scene.dot(r, d, theme.SUN), True: scene.dot(r, d, theme.ON_TERRACOTTA)}
-        self.images["chip-dots"] = dots
-        dot = c.create_image(pad_l + d / 2, h / 2, image=dots[False])
-        text = c.create_text(pad_l + d + gap, h / 2, anchor="w", font=f, fill=theme.INK)
+        self.images["chip-dot"] = scene.dot(r, d, theme.ON_TERRACOTTA)
+        c.create_image(pad_l + d / 2, h / 2, image=self.images["chip-dot"])
+        text = c.create_text(pad_l + d + gap, h / 2, anchor="w", font=f, fill=theme.ON_TERRACOTTA)
+        r.deiconify()
         r.update_idletasks()
         round_window(r, w, h)
 
-        def status(left):
-            warn = left <= settings["warn_seconds"]
-            c.config(bg=theme.TERRACOTTA if warn else theme.CREAM)
-            c.itemconfig(dot, image=dots[warn])
-            c.itemconfig(text, fill=theme.ON_TERRACOTTA if warn else theme.INK,
-                         text=prefix + (f"{verb} in {fmt(left)}" if warn else f"{fmt(left)} left"))
-            if warn:
-                r.lift()
-        self.status = status
+        def update(left):
+            c.itemconfig(text, text=f"{prefix}{verb} in {fmt(left)}")
+            r.lift()
+        return update
 
 
 def run(home, os_):

@@ -125,6 +125,16 @@ def dot(master, d, color):
     return p.photo(master, alpha=True)
 
 
+def tray_icon(label, warn, size):
+    """Windows icon handle: a sun-yellow (or, in the warning, terracotta) disc with `label` on it."""
+    p = Painter(size, size)
+    p.circle(size / 2, size / 2, size / 2 - 0.25, theme.TERRACOTTA if warn else theme.SUN)
+    px = size * (0.74 if len(label) <= 1 else 0.6 if len(label) == 2 else 0.44)
+    p.text(0, 0, size, size + size * 0.06, label, theme.ON_TERRACOTTA if warn else theme.INK,
+           theme.TRAY_FONT, px, bold=True)
+    return p.hicon()
+
+
 def sun_mark(master, d):
     """The small logo: a sun dot inside a thin ring."""
     p = Painter(d, d)

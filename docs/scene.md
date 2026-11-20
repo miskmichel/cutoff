@@ -7,7 +7,7 @@ tkinter canvas shapes aren't anti-aliased: curves and circles come out jagged, w
 
 ### `Painter(w, h, background=None)` (cutoff/gdiplus.py)
 - **What it does:** a w×h 32-bit ARGB drawing surface (transparent unless `background`), anti-aliased, half-pixel offset.
-- **Inputs / Outputs:** colors as `#rrggbb`. Methods: `translate`, `polygon`, `circle`, `ring`, `line` (round caps), `round_rect` (fill and/or inside outline), `pixels`, `ppm`, `png`, `photo(master, alpha=False)`.
+- **Inputs / Outputs:** colors as `#rrggbb`. Methods: `translate`, `polygon`, `circle`, `ring`, `line` (round caps), `round_rect` (fill and/or inside outline), `text` (centered in a box, grayscale anti-aliasing because ClearType needs an opaque background), `hicon` (finish as a Windows icon handle, caller destroys it), `pixels`, `ppm`, `png`, `photo(master, alpha=False)`.
 - **How it works:** GDI+ draws straight into a ctypes buffer we own (`GdipCreateBitmapFromScan0`). `pixels()` ends drawing (frees the GDI+ objects) and returns BGRA bytes; byte-slicing converts to RGB/RGBA. Opaque images go to Tk as raw PPM (fast); transparent ones as a hand-built PNG (zlib, stdlib). Tk 8.6.15 rejects base64 PPM, so data is passed as raw bytes. GDI+ is started once per process (`_lib`). All REAL parameters are passed as `c_float` (ctypes would otherwise send doubles).
 
 ### `argb(color, alpha=255) -> c_uint32` (cutoff/gdiplus.py)

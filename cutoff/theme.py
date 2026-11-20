@@ -34,6 +34,9 @@ MARK_SIZE = 1.0
 MARGIN = 3.4               # top bar inset
 TOP = 11.0                 # question top
 
+# tray icon digits (GDI+ needs one exact family name)
+TRAY_FONT = "Segoe UI"
+
 # countdown chip, in px for a 1366-wide screen (scaled with screen width)
 CHIP_H = 46
 CHIP_FONT = 17

@@ -13,6 +13,8 @@ SMOOTHING_ANTIALIAS = 4
 PIXEL_OFFSET_HALF = 4
 LINECAP_ROUND = 2
 UNIT_WORLD = 0
+UNIT_PIXEL = 2
+TEXT_ANTIALIAS_GRIDFIT = 3
 
 _gdip = None
 
@@ -23,6 +25,10 @@ class _StartupInput(ctypes.Structure):
 
 class PointF(ctypes.Structure):
     _fields_ = [("x", F), ("y", F)]
+
+
+class RectF(ctypes.Structure):
+    _fields_ = [("x", F), ("y", F), ("w", F), ("h", F)]
 
 
 def _check(status):
@@ -116,13 +122,41 @@ class Painter:
             g.GdipDeletePen(pen)
         g.GdipDeletePath(path)
 
+    def text(self, x, y, w, h, string, color, family, px, bold=False):
+        """Draw `string` centered in the box, anti-aliased (not ClearType: that needs an opaque background)."""
+        g = _lib()
+        fam, font, fmt = c_void_p(), c_void_p(), c_void_p()
+        _check(g.GdipCreateFontFamilyFromName(ctypes.c_wchar_p(family), None, byref(fam)))
+        _check(g.GdipCreateFont(fam, F(px), 1 if bold else 0, UNIT_PIXEL, byref(font)))
+        _check(g.GdipCreateStringFormat(0, 0, byref(fmt)))
+        _check(g.GdipSetStringFormatAlign(fmt, 1))      # center
+        _check(g.GdipSetStringFormatLineAlign(fmt, 1))  # middle
+        _check(g.GdipSetTextRenderingHint(self.gfx, TEXT_ANTIALIAS_GRIDFIT))
+        brush = self._brush(color)
+        _check(g.GdipDrawString(self.gfx, ctypes.c_wchar_p(string), -1, font, byref(RectF(x, y, w, h)), fmt, brush))
+        for fn, obj in ((g.GdipDeleteBrush, brush), (g.GdipDeleteStringFormat, fmt),
+                        (g.GdipDeleteFont, font), (g.GdipDeleteFontFamily, fam)):
+            fn(obj)
+
+    def hicon(self):
+        """Finish drawing and return a Windows icon handle (keeps alpha). Caller owns it (DestroyIcon)."""
+        g, icon = _lib(), c_void_p()
+        g.GdipDeleteGraphics(self.gfx)
+        self.gfx = None
+        _check(g.GdipCreateHICONFromBitmap(self.bmp, byref(icon)))
+        g.GdipDisposeImage(self.bmp)
+        self.bmp = None
+        return icon.value
+
     def pixels(self):
         """Finish drawing and return the raw BGRA bytes (top-down rows)."""
+        g = _lib()
         if self.gfx:
-            g = _lib()
             g.GdipDeleteGraphics(self.gfx)
+            self.gfx = None
+        if self.bmp:
             g.GdipDisposeImage(self.bmp)
-            self.gfx = self.bmp = None
+            self.bmp = None
         return bytes(self.buf)
 
     def ppm(self):

@@ -14,6 +14,7 @@ Entry format inside each feature file:
 | Store: state file, session rules | docs/store.md | ~3.6 KB |
 | Enforcer: end actions, Task Scheduler | docs/enforcer.md | ~3.2 KB |
 | UI: prompt, settings, countdown, theme | docs/ui.md | ~5.0 KB |
-| Scene + GDI+ drawing: art, pills, anti-aliasing | docs/scene.md | ~3.4 KB |
+| Scene + GDI+ drawing: art, pills, anti-aliasing | docs/scene.md | ~3.6 KB |
+| Tray timer: icon, hover text, overflow gotcha | docs/tray.md | ~2.6 KB |
 | Install + command line | docs/install.md | ~1.0 KB |
 | Tooling: screenshot helper | docs/tooling.md | ~0.7 KB |

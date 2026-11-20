@@ -1,6 +1,6 @@
 # UI (`cutoff/ui.py`, `cutoff/theme.py`)
 
-Sunrise look (design/solarpunk.html, plate G1): full-screen stage for the limit prompt and settings, a pill chip for the countdown (§1). Reads/writes state only through `store`; holds no authoritative state. Art and rounded shapes come from `scene` (docs/scene.md).
+Sunrise look (design/solarpunk.html, plate G1): full-screen stage for the limit prompt and settings; during a session a tray icon (docs/tray.md) and, in the last minute, a warning pill (§1). Reads/writes state only through `store`; holds no authoritative state. Art and rounded shapes come from `scene` (docs/scene.md).
 
 ### `fmt(seconds) -> str` (cutoff/ui.py)
 - **What it does:** `m:ss`, or `h:mm:ss` from one hour; rounds up and never shows negatives.
@@ -53,7 +53,10 @@ Sunrise look (design/solarpunk.html, plate G1): full-screen stage for the limit 
 - Same stage, laid out compactly so the rows stay above the near turbine's sweeping blades. Lock / Shut down two-way switch (`self.pending_action`, swapped in place so typed values survive), three pill fields, note, Back/Save. Grace countdown keeps running. Only reachable from the prompt.
 
 #### `App.show_countdown()`
-- Destroys the stage; borderless topmost pill bottom-right, sized from the longest text it can show (so it never resizes). Cream with a sun dot and `14:30 left`; within `warn_seconds` terracotta with `Locking in 0:42` and lifted every tick. CPU measured 0.6% of one core.
+- Destroys the stage and hides the window; creates the tray icon (docs/tray.md) and sets `self.status` to update its label and hover text every second. When `left <= warn_seconds`, calls `show_chip` once and updates it after that. `start` removes the tray icon when the loop ends; `tick` removes it before enforcing.
+
+#### `App.show_chip() -> update(left)`
+- The warning pill: borderless, topmost, bottom-right, terracotta with a cream dot and `Locking in 0:42` (`DRY RUN · ` prefix in dry-run). Sized from the longest text it can show, so it never resizes. Lifted every tick.
 
 ### `run(home, os_) -> int` (cutoff/ui.py)
 - DPI awareness (crisp text, physical pixels), single-instance check, `App.start()`.

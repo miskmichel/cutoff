@@ -4,12 +4,14 @@ and print the delivered image size, so visual checks look at real pixels.
 
   powershell -File tools/screenshot.ps1 -Title Cutoff -Out shot.png [-Crop "x,y,w,h"]
   powershell -File tools/screenshot.ps1 -Hwnd 0x1A2B3C -Out shot.png   (Tk: root.wm_frame())
+  powershell -File tools/screenshot.ps1 -Rect "x,y,w,h" -Out shot.png  (a screen area, e.g. the tray)
 
 -Crop is in window pixels, relative to the window's top-left corner.
 #>
 param(
     [string] $Title,
     [string] $Hwnd,
+    [string] $Rect,
     [Parameter(Mandatory)] [string] $Out,
     [string] $Crop
 )
@@ -26,10 +28,15 @@ public static class Win {
 }
 '@
 [Win]::SetProcessDPIAware() | Out-Null
-if ($Hwnd) { $h = [IntPtr][Convert]::ToInt64($Hwnd, 16) } else { $h = [Win]::FindWindow($null, $Title) }
-if ($h -eq [IntPtr]::Zero) { throw "No window found (Title='$Title' Hwnd='$Hwnd')" }
 $r = New-Object Win+RECT
-[Win]::GetWindowRect($h, [ref]$r) | Out-Null
+if ($Rect) {
+    $v = $Rect.Split(',') | ForEach-Object { [int]$_ }
+    $r.Left = $v[0]; $r.Top = $v[1]; $r.Right = $v[0] + $v[2]; $r.Bottom = $v[1] + $v[3]
+} else {
+    if ($Hwnd) { $h = [IntPtr][Convert]::ToInt64($Hwnd, 16) } else { $h = [Win]::FindWindow($null, $Title) }
+    if ($h -eq [IntPtr]::Zero) { throw "No window found (Title='$Title' Hwnd='$Hwnd')" }
+    [Win]::GetWindowRect($h, [ref]$r) | Out-Null
+}
 $x = $r.Left; $y = $r.Top; $w = $r.Right - $r.Left; $hgt = $r.Bottom - $r.Top
 if ($Crop) {
     $c = $Crop.Split(',') | ForEach-Object { [int]$_ }
