@@ -19,7 +19,7 @@ End actions and the Task Scheduler glue (§1).
 - **How it works:** saves the ended state BEFORE acting, because shutdown can kill the process. Idempotent: a second call finds no session. Unreadable state → lock (fail closed). Called by both the UI (at zero) and the End task (backstop).
 
 ### `task_folder(home) -> str` (cutoff/enforcer.py)
-- **What it does:** `"Cutoff"` for the real home; `"Cutoff-<sha1[:8]>"` for any other home.
+- **What it does:** `"Cutoff"` for the real home (`store.real_home()`); `"Cutoff-<sha1[:8]>"` for any other home.
 - **How it works:** tests, dev runs and worktrees can never overwrite the real tasks, without any extra configuration.
 
 ### `pythonw() -> str`, `user_id() -> str` (cutoff/enforcer.py)

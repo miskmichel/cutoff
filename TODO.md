@@ -26,7 +26,7 @@ Work top-down. Each group points to its `docs/` file.
 
 ## 4. Install: `docs/install.md`
 - [x] Register logon + unlock launch task; uninstall
-- [ ] Human: real install on the laptop (`python -m cutoff install`)
+- [x] Real install on the laptop (`python -m cutoff install`, 2026-11-20)
 - [ ] Human: verify for real: kill the UI mid-session → still locks; reboot mid-session → resumes/enforces; lid closed past the deadline → locks on wake
 
 ## 5. Tooling: `docs/tooling.md`

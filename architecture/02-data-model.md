@@ -1,6 +1,6 @@
 # §2 Data model
 
-Designed first. One file, `<home>\state.json` (default home `%LOCALAPPDATA%\Cutoff`, overridable by `--home` or `CUTOFF_HOME`), read and written by every component. No other copy of state exists (non-negotiable). Writes are atomic: temp file in the same dir, then `os.replace`.
+Designed first. One file, `<home>\state.json` (default home `%USERPROFILE%\.cutoff`, overridable by `--home` or `CUTOFF_HOME`; never under AppData, which Store Python silently redirects), read and written by every component. No other copy of state exists (non-negotiable). Writes are atomic: temp file in the same dir, then `os.replace`.
 
 ## `Settings`
 | field | type | meaning |

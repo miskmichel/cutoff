@@ -80,8 +80,7 @@ def enforce_if_due(home, os_, at=None, session_id=None):
 def task_folder(home):
     """'Cutoff' for the real install; a per-home name for worktrees/tests so they never collide."""
     home = Path(home).resolve()
-    real = (Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Cutoff").resolve()
-    if str(home).lower() == str(real).lower():
+    if str(home).lower() == str(store.real_home().resolve()).lower():
         return "Cutoff"
     return "Cutoff-" + hashlib.sha1(str(home).lower().encode()).hexdigest()[:8]
 

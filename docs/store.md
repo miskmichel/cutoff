@@ -13,8 +13,9 @@ State file access and the session rules from §2. Pure functions on a `state` di
 ### `default_state() -> dict` (cutoff/store.py)
 - **What it does:** fresh state: defaults, no session, empty history.
 
-### `default_home() -> Path` (cutoff/store.py)
-- **What it does:** `CUTOFF_HOME` env, else `%LOCALAPPDATA%\Cutoff`.
+### `real_home() -> Path` / `default_home() -> Path` (cutoff/store.py)
+- **What it does:** `real_home` = the production data dir `%USERPROFILE%\.cutoff`; `default_home` = `CUTOFF_HOME` env, else `real_home()`.
+- **How it works:** not under AppData because Microsoft Store Python silently redirects AppData writes into `...\Packages\PythonSoftwareFoundation...\LocalCache`, where `schtasks` can't read the task XML and where state would vanish with a Python reinstall. Rejected: writing only the XML to Temp (state would still be hidden).
 
 ### `state_path(home) -> Path` (cutoff/store.py)
 - **What it does:** `<home>/state.json`.

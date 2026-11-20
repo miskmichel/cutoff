@@ -4,7 +4,7 @@ Willpower runs out; systems don't. Cutoff is a commitment device for a personal 
 
 **For:** one person, on one laptop. No accounts, no network.
 
-**Status:** v0.1 built and tested in dry-run; not installed yet.
+**Status:** installed on the laptop (2026-11-20); Sunrise look, tray timer. Data in `%USERPROFILE%\.cutoff`.
 
 ## Use
 ```

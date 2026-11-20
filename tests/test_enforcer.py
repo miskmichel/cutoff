@@ -88,6 +88,10 @@ class TaskTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_real_home_uses_real_task_folder_outside_appdata(self):
+        self.assertEqual(enforcer.task_folder(store.real_home()), "Cutoff")
+        self.assertNotIn("appdata", str(store.real_home()).lower())  # Store Python redirects AppData writes
+
     def test_test_homes_never_use_the_real_task_folder(self):
         self.assertNotEqual(enforcer.task_folder(self.home), "Cutoff")
         self.assertTrue(enforcer.task_folder(self.home).startswith("Cutoff-"))

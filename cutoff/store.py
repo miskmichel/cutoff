@@ -30,11 +30,15 @@ def default_state():
     return {"version": VERSION, "settings": dict(DEFAULT_SETTINGS), "session": None, "history": []}
 
 
+def real_home():
+    """The production data dir. Not under AppData: Microsoft Store Python silently redirects AppData
+    writes into its package folder, where schtasks and other programs can't see them."""
+    return Path.home() / ".cutoff"
+
+
 def default_home():
     env = os.environ.get("CUTOFF_HOME")
-    if env:
-        return Path(env)
-    return Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Cutoff"
+    return Path(env) if env else real_home()
 
 
 def state_path(home):

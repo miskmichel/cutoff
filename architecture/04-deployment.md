@@ -6,7 +6,8 @@ Target: this Windows 11 laptop, current user only. No server, no network.
 - `python -m cutoff install`: registers `\Cutoff\Launch` (logon + unlock → UI). The End task is created by the UI as needed.
 - `python -m cutoff uninstall`: deletes `Launch` and `End`. An empty `\Cutoff` task folder may remain (harmless).
 - The tasks run code from this repo's folder (WorkingDirectory = repo root), so `main` here is what runs. Moving the repo means re-running install.
-- State: `%LOCALAPPDATA%\Cutoff\state.json`; log: `enforce.log` next to it.
+- State: `%USERPROFILE%\.cutoff\state.json`; log: `enforce.log` next to it. Not under AppData: Microsoft Store Python redirects AppData writes into its package folder, invisible to `schtasks` (install failed with "path not found" on 2026-11-20).
+- Installed on this laptop 2026-11-20 (`\Cutoff\Launch`).
 
 ## Going live after a change
 - UI or enforcer code: takes effect at the next launch (unlock/logon) or the next End task run; nothing to restart unless a UI is open.
