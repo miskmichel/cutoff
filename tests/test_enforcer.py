@@ -1,0 +1,134 @@
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from datetime import timedelta
+from pathlib import Path
+from types import SimpleNamespace
+
+from cutoff import enforcer, install, store
+
+NS = {"t": "http://schemas.microsoft.com/windows/2004/02/mit/task"}
+
+
+class FakeRun:
+    def __init__(self, returncode=0):
+        self.calls, self.xml, self.returncode = [], [], returncode
+
+    def __call__(self, args, **kw):
+        self.calls.append(args)
+        if "/XML" in args:
+            self.xml.append(Path(args[args.index("/XML") + 1]).read_text(encoding="utf-16"))
+        return SimpleNamespace(returncode=self.returncode, stdout="", stderr="boom")
+
+
+class EnforceTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name)
+        self.os = enforcer.DryRunOS()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def running(self, minutes=10, action="lock"):
+        state = store.default_state()
+        state["settings"]["end_action"] = action
+        s = store.start_session(state, minutes, store.now() - timedelta(minutes=minutes, seconds=1))
+        store.save(self.home, state)
+        return s
+
+    def test_due_session_is_enforced_once(self):
+        s = self.running()
+        self.assertEqual(enforcer.enforce_if_due(self.home, self.os, session_id=s["id"]), "enforced")
+        self.assertEqual(self.os.actions, ["lock"])
+        self.assertIsNone(store.load(self.home)["session"])
+        self.assertEqual(enforcer.enforce_if_due(self.home, self.os, session_id=s["id"]), "no-session")
+        self.assertEqual(self.os.actions, ["lock"])
+
+    def test_shutdown_action(self):
+        self.running(action="shutdown")
+        enforcer.enforce_if_due(self.home, self.os)
+        self.assertEqual(self.os.actions, ["shutdown"])
+
+    def test_not_due(self):
+        state = store.default_state()
+        store.start_session(state, 10, store.now())
+        store.save(self.home, state)
+        self.assertEqual(enforcer.enforce_if_due(self.home, self.os), "not-due")
+        self.assertEqual(self.os.actions, [])
+
+    def test_stale_task_does_nothing(self):
+        self.running()
+        self.assertEqual(enforcer.enforce_if_due(self.home, self.os, session_id="old"), "stale")
+        self.assertEqual(self.os.actions, [])
+
+    def test_corrupt_state_fails_closed(self):
+        store.state_path(self.home).write_text("garbage")
+        self.assertEqual(enforcer.enforce_if_due(self.home, self.os), "corrupt-locked")
+        self.assertEqual(self.os.actions, ["lock"])
+
+    def test_choosing_grace_expired_locks(self):
+        state = store.default_state()
+        store.begin_choosing(state, store.now() - timedelta(seconds=store.CHOOSE_SECONDS + 1))
+        store.save(self.home, state)
+        self.assertEqual(enforcer.enforce_if_due(self.home, self.os), "enforced")
+        self.assertEqual(self.os.actions, ["lock"])
+
+    def test_log_written(self):
+        self.running()
+        enforcer.enforce_if_due(self.home, self.os)
+        self.assertIn("DRY-RUN lock", (self.home / "enforce.log").read_text())
+
+
+class TaskTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_test_homes_never_use_the_real_task_folder(self):
+        self.assertNotEqual(enforcer.task_folder(self.home), "Cutoff")
+        self.assertTrue(enforcer.task_folder(self.home).startswith("Cutoff-"))
+
+    def test_schedule_end_xml(self):
+        state = store.default_state()
+        s = store.start_session(state, 15, store.now())
+        run = FakeRun()
+        enforcer.schedule_end(self.home, s, dry_run=True, run=run)
+        args = run.calls[0]
+        self.assertEqual(args[:3], ["schtasks", "/Create", "/TN"])
+        self.assertEqual(args[3], enforcer.task_folder(self.home) + "\\End")
+        root = ET.fromstring(run.xml[0].split("?>", 1)[1])
+        start = root.find("t:Triggers/t:TimeTrigger/t:StartBoundary", NS).text
+        self.assertEqual(start, store.ends_at(s).astimezone().strftime("%Y-%m-%dT%H:%M:%S"))
+        self.assertEqual(root.find("t:Settings/t:DisallowStartIfOnBatteries", NS).text, "false")
+        self.assertEqual(root.find("t:Settings/t:StartWhenAvailable", NS).text, "true")
+        arguments = root.find("t:Actions/t:Exec/t:Arguments", NS).text
+        self.assertIn(f"enforce --home \"{self.home}\" --session {s['id']} --dry-run", arguments)
+        self.assertEqual([p.name for p in self.home.iterdir()], [])  # temp xml removed
+
+    def test_schedule_failure_raises(self):
+        s = store.start_session(store.default_state(), 15, store.now())
+        with self.assertRaises(RuntimeError):
+            enforcer.schedule_end(self.home, s, dry_run=True, run=FakeRun(returncode=1))
+
+    def test_install_registers_logon_and_unlock(self):
+        run = FakeRun()
+        install.install(self.home, dry_run=False, run=run)
+        root = ET.fromstring(run.xml[0].split("?>", 1)[1])
+        self.assertIsNotNone(root.find("t:Triggers/t:LogonTrigger", NS))
+        self.assertEqual(root.find("t:Triggers/t:SessionStateChangeTrigger/t:StateChange", NS).text, "SessionUnlock")
+        self.assertNotIn("--dry-run", root.find("t:Actions/t:Exec/t:Arguments", NS).text)
+
+    def test_uninstall_deletes_both_tasks(self):
+        run = FakeRun()
+        install.uninstall(self.home, run=run)
+        names = [c[3] for c in run.calls]
+        folder = enforcer.task_folder(self.home)
+        self.assertEqual(names, [folder + "\\Launch", folder + "\\End"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -4,21 +4,33 @@
 Make the break limit a decision made in advance, not in the moment.
 
 ## Flow (what the human sees)
-1. Log in to the laptop. The **limit prompt** appears automatically, full-screen and on top.
-2. Pick a duration (presets + custom) and press Start. The prompt cannot be dismissed without starting a session (or locking the laptop).
-3. A small, unobtrusive **countdown** shows remaining time.
-4. A warning appears shortly before the end (default 1 minute).
-5. At zero the laptop **locks** (or shuts down, per setting).
-6. After unlock, the limit prompt appears again: a new session needs a new decision.
+1. Log in to or unlock the laptop. The **limit prompt** appears automatically, full-screen and on top. It can't be closed (close button and Alt+F4 do nothing).
+2. Pick a preset or type minutes (capped by `max_minutes`). If nothing is picked within 2 minutes (`CHOOSE_SECONDS`), the laptop locks or shuts down anyway.
+3. A small countdown sits at the bottom-right: `14:30 left`.
+4. In the last `warn_seconds` it turns red and says `Locking in 0:42` / `Shutting down in 0:42`.
+5. At zero the end action runs. After unlock, the prompt appears again: a new session needs a new decision.
+6. Settings (end action lock/shutdown, presets, max, warning) are reachable only from the prompt, i.e. never during a running session.
 
 ## Components
-- **Prompt/countdown UI**: asks for the limit, writes the session (§2), shows time left. Holds no authoritative state.
-- **Enforcer**: an OS-level scheduled action (Windows Task Scheduler) registered for `ends_at` the moment a session starts. Runs the end action even if the UI is closed, killed or crashed.
-- **Startup hook**: launches the UI at logon and on unlock; on launch, enforces immediately if a stored session has already expired.
-- **Store**: one JSON file on disk (§2). The only source of truth.
+- **UI** (`cutoff/ui.py`): prompt, settings, countdown. Writes sessions (§2) but holds no authoritative state; also triggers the end action itself at zero for precision.
+- **Enforcer** (`cutoff/enforcer.py`): a one-shot Windows scheduled task `<folder>\End` at `ends_at`, re-registered (same name, `/F`) every time a deadline is set: on prompt open (grace deadline) and on Start. Runs `python -m cutoff enforce --session <id>` even if the UI is closed, killed or crashed.
+- **Launcher** (`cutoff/install.py`): scheduled task `<folder>\Launch` on logon + session unlock, runs the UI. A named mutex keeps one UI per home.
+- **Store** (`cutoff/store.py`): one JSON file (§2). The only source of truth.
 
 ## Why enforcement is outside the UI
-If the timer lived only in the app, ending the app process (Task Manager) would cancel the limit, which is exactly what a tired person would do. An OS scheduled task survives the UI dying. Rejected: a timer thread inside the UI (bypassable by killing the app); a Windows service (needs admin install and more surface than a one-shot scheduled task).
+If the timer lived only in the app, ending the process (Task Manager) would cancel the limit: exactly what a tired person would do. A scheduled task survives the UI dying. Rejected: a timer inside the UI only (bypassable); a Windows service (admin install, more surface).
+
+## Why a grace deadline on the prompt
+Without it, killing the prompt meant unlimited use, so "no session without a limit" would be false. Opening the prompt schedules the end action for 2 minutes later; picking a limit replaces that deadline.
+
+## Why XML tasks, not `schtasks /SC ONCE`
+By default Windows tasks don't start on battery, and `/ST` has minute precision. The XML sets `DisallowStartIfOnBatteries=false`, `StartWhenAvailable=true` (a deadline missed while off/asleep runs at next chance), and second-precision `StartBoundary`.
+
+## Fail closed
+Unreadable state at enforce time → lock. A stale End task (session id no longer current) → nothing.
+
+## Known gaps (accepted for now)
+Changing the system clock, deleting the scheduled tasks, or signing in as another user bypass it. It's a commitment device, not parental control.
 
 ## Out of scope (for now)
-Blocking specific sites/apps, stats/history views, multiple users, other operating systems.
+Blocking specific sites/apps, stats views, multiple users, other operating systems.

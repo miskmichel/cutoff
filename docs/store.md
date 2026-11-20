@@ -1,0 +1,58 @@
+# Store (`cutoff/store.py`)
+
+State file access and the session rules from §2. Pure functions on a `state` dict plus `load`/`save`; callers load, mutate, save.
+
+### Constants (cutoff/store.py)
+- **What it does:** `VERSION=1`; `CHOOSE_SECONDS=120` grace on the prompt; `END_ACTIONS=("lock","shutdown")`; `DEFAULT_SETTINGS`.
+- **How it works:** `CHOOSE_SECONDS` is a constant, not a setting: making it editable would add a bypass knob for no benefit.
+
+### `StateError` / `RuleError` (cutoff/store.py)
+- **What it does:** `StateError` = state.json unreadable. `RuleError(ValueError)` = request the rules forbid (bad minutes, settings during a session).
+- **How it works:** `RuleError` subclasses `ValueError` so the UI can catch parse errors and rule errors in one place.
+
+### `default_state() -> dict` (cutoff/store.py)
+- **What it does:** fresh state: defaults, no session, empty history.
+
+### `default_home() -> Path` (cutoff/store.py)
+- **What it does:** `CUTOFF_HOME` env, else `%LOCALAPPDATA%\Cutoff`.
+
+### `state_path(home) -> Path` (cutoff/store.py)
+- **What it does:** `<home>/state.json`.
+
+### `now() -> datetime` (cutoff/store.py)
+- **What it does:** current local time, timezone-aware.
+- **How it works:** aware datetimes everywhere so stored offsets compare correctly.
+
+### `load(home) -> dict` (cutoff/store.py)
+- **What it does:** reads state; missing file → defaults; fills missing settings keys from defaults.
+- **Inputs / Outputs:** `home` path-like → state dict. Raises `StateError` on unreadable/invalid JSON.
+- **How it works:** doesn't repair on its own; the caller decides (UI resets, enforcer fails closed).
+
+### `save(home, state)` (cutoff/store.py)
+- **What it does:** atomic write: `mkstemp` in the same dir, then `os.replace`.
+- **How it works:** same-dir temp keeps `os.replace` atomic; a crash mid-write never leaves a half file.
+
+### `reset_corrupt(home) -> dict` (cutoff/store.py)
+- **What it does:** renames an unreadable state.json to `state.corrupt-<time>.json`, returns defaults. Kept for inspection, never deleted.
+
+### `begin_choosing(state, at) -> dict` (cutoff/store.py)
+- **What it does:** creates a `choosing` session ending `at + CHOOSE_SECONDS`.
+- **How it works:** raises `RuleError` if a session is running. Replaces an older choosing session. The grace deadline is what makes killing the prompt pointless.
+
+### `start_session(state, minutes, at) -> dict` (cutoff/store.py)
+- **What it does:** creates a `running` session of `minutes`, new id, end action copied from settings.
+- **Inputs / Outputs:** `minutes` must be an `int` in `1..max_minutes`, else `RuleError`. Returns the session (also stored in `state`).
+- **How it works:** a new id each time means the previous End task (grace) is recognisably stale even if it somehow survived.
+
+### `ends_at(session) -> datetime`, `remaining(session, at) -> float`, `is_due(session, at) -> bool` (cutoff/store.py)
+- **What it does:** deadline; seconds left (negative when past); due = choosing/running and `at >= ends_at`.
+- **How it works:** remaining is always derived, never stored, so sleep/reboot can't pause the clock.
+
+### `mark_ended(state, at)` (cutoff/store.py)
+- **What it does:** clears `state.session`; a `running` one goes to `history` with `ended_at`.
+- **How it works:** choosing sessions aren't history: no limit was ever picked.
+
+### `update_settings(state, changes) -> dict` (cutoff/store.py)
+- **What it does:** validates and applies settings; a choosing session adopts the new `end_action`.
+- **Inputs / Outputs:** partial dict of settings. `RuleError` if running or invalid; state untouched on error.
+- **How it works:** bounds stop silly values (e.g. 0 or 10,000 minutes). Running sessions keep their copied action, so a mid-session change can't soften the end.

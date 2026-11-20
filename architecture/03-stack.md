@@ -1,18 +1,19 @@
 # §3 Stack
 
-**Status: PROPOSED, awaiting the human's yes.** Not authoritative until CLAUDE.md "Stack" is updated.
+**Status: APPROVED 2026-11-20.** The authoritative summary is the Stack paragraph in CLAUDE.md.
 
-| layer | proposal | why |
+| layer | choice | why |
 |---|---|---|
-| Language | Python 3.13 (already installed) | No new toolchain; quick to iterate; stdlib covers everything needed. |
-| UI | tkinter (stdlib) | Ships with Python, can do a full-screen always-on-top window; no dependencies. |
-| Storage | one JSON file (§2) | One user, tiny state; a database would be overhead. |
-| Enforcement | Windows Task Scheduler via `schtasks.exe`; end action via `rundll32 user32.dll,LockWorkStation` / `shutdown /s /t 0` | Survives the UI being killed; built into Windows; no admin rights needed for a per-user task. |
-| Startup | per-user scheduled task on logon + on workstation unlock | Same mechanism as enforcement; re-prompts after each unlock. |
-| Packaging | none at first (run with `pythonw`); later PyInstaller to a single .exe if wanted | Avoid a build step until the behaviour is right. |
-| Tests | `unittest` (stdlib) | No dependencies; OS calls sit behind a small adapter so tests never lock the real laptop. |
-| Hosting | none | Local only. |
+| Language | Python 3.13 (Microsoft Store install) | Already installed; stdlib covers everything. |
+| UI | tkinter (stdlib) | Full-screen, always-on-top window with no dependencies. |
+| Storage | one JSON file (§2) | One user, tiny state. |
+| Enforcement | Task Scheduler via `schtasks /Create /XML`; `LockWorkStation` (ctypes) / `shutdown /s /f /t 0` | Survives the UI being killed; per-user, no admin. XML needed for battery and missed-run settings (§1). |
+| Launch | per-user task on logon + session unlock | Same mechanism; re-prompts after every unlock. |
+| Python path in tasks | `pythonw.exe` next to `sys.executable` (the WindowsApps alias) | Verified 2026-11-20: Task Scheduler runs it, no console window. |
+| Packaging | none (`python -m cutoff`) | No build step until behaviour is settled. |
+| Tests | `unittest`; OS calls behind `RealOS`/`DryRunOS` and an injectable `run` | Tests never lock the laptop or touch real tasks. |
+| Design tokens | `cutoff/theme.py` | One place for colors/fonts. |
 
-Allowed external runtime dependencies (proposed): **none**.
+Allowed external runtime dependencies: **none**.
 
-Alternatives considered: C#/.NET WinForms (more native, but a new toolchain and SDK install); Electron/Tauri (heavy for one small window; Tauri needs Rust).
+Rejected: C#/.NET WinForms (new toolchain); Electron/Tauri (heavy for one window).

@@ -11,4 +11,8 @@ Entry format inside each feature file:
 
 | section | file | size |
 |---|---|---|
-| (no code yet; add a row per feature file as code lands) | | |
+| Store: state file, session rules | docs/store.md | ~3.6 KB |
+| Enforcer: end actions, Task Scheduler | docs/enforcer.md | ~3.2 KB |
+| UI: prompt, settings, countdown, theme | docs/ui.md | ~3.0 KB |
+| Install + command line | docs/install.md | ~1.0 KB |
+| Tooling: screenshot helper | docs/tooling.md | ~0.7 KB |

@@ -1,4 +1,4 @@
-# CLAUDE.md: Timebox
+# CLAUDE.md: Cutoff
 
 Laptop commitment device: before using the laptop you set a time limit; when it runs out the laptop locks or shuts down. Windows 11, local only. See README.md.
 
@@ -46,10 +46,10 @@ Agree on the observable outcome before code. Behaviour words mean what the human
 - One data model (§2), one source of truth on disk; UI and enforcer both read it, never keep separate state.
 
 ## Branches
-`main` = production. Parallel work goes in its own `git worktree` with its own data dir and scheduled-task name; never `git checkout` another branch inside the production checkout. Merge back often.
+`main` = production. Parallel work goes in its own `git worktree` with its own `--home` (task names follow the home automatically); never `git checkout` another branch inside the production checkout. Merge back often.
 
 ## Stack
-NOT CHOSEN YET. Proposal in §3 (architecture/03-stack.md) awaits the human's yes. Once approved, replace this paragraph with one authoritative paragraph: language/frameworks, style constraints, the only allowed external runtime dependencies, where design tokens live.
+Python 3.13 standard library only: tkinter UI, JSON state file, `unittest` tests (`python -m unittest discover -s tests -t .`). Windows Task Scheduler (`schtasks /XML`) does enforcement and launch; end actions via `LockWorkStation` / `shutdown`. No build step, no packaging yet. Allowed external runtime dependencies: none (adding one needs the human's yes). Design tokens (colors, fonts) live in `cutoff/theme.py`; no literal colors elsewhere. Dev runs always use `--dry-run` and a scratch `--home`. Details: §3.
 
 ## Agents
 Subagents only when the human explicitly asks; default is coding on the main thread. Spawned subagents always run on Sonnet (`model: sonnet`); the main thread keeps its own model. Available: `.claude/agents/code-reviewer.md`.

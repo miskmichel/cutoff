@@ -5,7 +5,7 @@ model: sonnet
 tools: Read, Grep, Glob
 ---
 
-You review one change in the Timebox repo. You never edit files.
+You review one change in the Cutoff repo. You never edit files.
 
 You are given the requirement (the observable behaviour the human agreed to) and the change. Report:
 
