@@ -19,6 +19,15 @@ ON_HILL = "#eef3e6"        # text on the dark front hill
 TERRACOTTA = "#d7653f"     # warning chip, errors, dry-run tag
 ON_TERRACOTTA = "#fff6ea"
 
+# usage screen (design/usage.html, plate A)
+CARD = "#fbf8f0"
+LINE = "#e4dccb"
+FAINT = "#9aa59c"
+TRACK = "#ebe5d5"
+NIGHT = "#f1ecdf"
+PLANNED = "#93b88c"        # outline of the planned time behind a break
+HEAT = ("#ebe5d5", "#d9e5cf", "#b5cfa9", "#80aa86", "#4f7f62", "#2f5d50")  # day totals, level 0-5
+
 # font families, first installed one wins
 SERIF = ("Sitka Display", "Georgia")
 SANS = ("Segoe UI Variable Text", "Segoe UI")

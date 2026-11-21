@@ -9,7 +9,7 @@ Make the break limit a decision made in advance, not in the moment.
 3. Nothing stays on screen: a tray icon by the clock shows the minutes left (hover: `Cutoff · 14:30 left · locks at 15:56`).
 4. When the chosen time is up, a **notice card** pops up centered, on top of everything, and can't be closed: "Time's up. Save your work now. Shutting down in 0:30" (`notice_seconds`, default 30). The tray icon turns orange and counts the same seconds.
 5. At the end of the notice the end action runs. After unlock, the prompt appears again: a new session needs a new decision.
-6. Settings (end action lock/shutdown, presets, max, time to save) are reachable only from the prompt, i.e. never during a running session.
+6. Settings (end action lock/shutdown, presets, max, time to save) and "Your usage" (heatmap of days, hours, day detail) are reachable only from the prompt, i.e. never during a running session; the prompt's grace countdown keeps running there.
 7. Shutting down, restarting or signing out mid-session ends that session with no end action; the next logon asks fresh. Lock/unlock and sleep don't end it.
 
 ## Components

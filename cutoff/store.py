@@ -140,6 +140,29 @@ def started_before(session, moment):
     return bool(session) and moment is not None and datetime.fromisoformat(session["started_at"]) < moment
 
 
+HEARTBEAT_SECONDS = 60
+
+
+def touch(home, session_id, at):
+    """Record that the running session is still in use ("last_seen"), so an early shutdown has a real end time.
+
+    Skipped near the end (from 5 s before ends_at on): the enforcer may be saving the ended state, and a late
+    heartbeat could write the session back. Returns True if written.
+    """
+    try:
+        state = load(home)
+    except StateError:
+        return False
+    session = state["session"]
+    if not session or session["id"] != session_id or session["status"] != "running":
+        return False
+    if at >= ends_at(session) - timedelta(seconds=5):
+        return False
+    session["last_seen"] = at.isoformat(timespec="seconds")
+    save(home, state)
+    return True
+
+
 def _close(state, at, status):
     session = state["session"]
     if session and session["status"] == "running":

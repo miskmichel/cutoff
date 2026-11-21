@@ -119,6 +119,31 @@ def pill(master, w, h, fill=None, outline=None, width=1.0):
     return p.photo(master, alpha=True)
 
 
+# Low hills along the bottom of the usage screen, in the usage plate's 1366x768 coordinates (y 680-768).
+BAND = (
+    ((0, 716), [((300, 690), (520, 708), (800, 718)), ((1080, 728), (1300, 700), (1366, 704))], theme.HILL_BACK),
+    ((0, 738), [((260, 716), (560, 730), (820, 742)), ((1080, 754), (1300, 728), (1366, 734))], theme.HILL_MID),
+    ((0, 756), [((320, 742), (640, 752), (900, 758)), ((1160, 764), (1360, 750), (1366, 752))], theme.HILL_FRONT),
+)
+
+
+def hills_band(master, w, k):
+    """Transparent image, full screen width, of the low hills and a setting sun; k = screen scale vs 1366x768."""
+    h = round(88 * k)
+    sx = w / 1366
+    p = Painter(w, h)
+    pt = lambda x, y: (x * sx, (y - 680) * k)
+    p.circle(*pt(1250, 768), 66 * k, theme.HALO)
+    p.circle(*pt(1250, 768), 44 * k, theme.SUN)
+    for start, curves, color in BAND:
+        pts, cur = [start], start
+        for c1, c2, end in curves:
+            pts += bezier(cur, c1, c2, end)[1:]
+            cur = end
+        p.polygon([pt(x, y) for x, y in pts + [(1366, 768), (0, 768)]], color)
+    return p.photo(master, alpha=True)
+
+
 def card(master, w, h, radius, fill=None, outline=None, width=1.0):
     """Transparent image of a rounded rectangle (the notice card)."""
     p = Painter(w, h)

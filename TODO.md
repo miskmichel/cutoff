@@ -53,9 +53,11 @@ Work top-down. Each group points to its `docs/` file.
 
 ## 8. Usage screen ("Your usage", inside Cutoff, Cutoff sessions only)
 - [x] Design plates A Garden / B Almanac / C Rhythm with sample data (`design/usage.html`)
-- [ ] Human: pick a direction
-- [ ] Spec: data fixes (real end of early-stopped sessions via a once-a-minute "still here" note), screen behaviour, how we'll know it works
-- [ ] Build in tkinter + GDI+ (Sunrise), link from the prompt's top bar
+- [x] Human: picked A · Garden
+- [x] Spec agreed: Cutoff history only, "still here" heartbeat for early stops, grace keeps running on the screen
+- [x] Built: `cutoff/usage.py` (12 tests), screen in `ui.py`, "Your usage" link on the prompt (`docs/usage.md`)
+- [x] Verified: fixture history screenshot matches plate A; click redraws the day; real history shows "since 20 November"; 1.8% CPU
+- [ ] Human: open it from the prompt and look (the click and real-data screenshots were partly covered by the Alt+Tab switcher)
 
 ## Later (not started)
 - [ ] Single .exe packaging, if wanted

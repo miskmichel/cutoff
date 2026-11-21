@@ -22,13 +22,14 @@ Settings can't change while a session is `running`. Missing keys on load are fil
 | `ends_at` | ISO-8601 with offset | when the chosen time is up (or the prompt's grace deadline). |
 | `end_action` | `"lock"` \| `"shutdown"` | copied from Settings at creation; a choosing session follows settings edits, a running one never changes. |
 | `notice_seconds` | int | copied from Settings at Start (0 for choosing). Missing in sessions saved before 2026-11-21 = 0. |
+| `last_seen` | ISO-8601 with offset, optional | "still here" heartbeat, written once a minute while running (stops 5 s before `ends_at`). Gives an interrupted session its real end for the usage screen. |
 
 Derived: **enforce time** = `ends_at + notice_seconds`. That is when the End task runs and when the session is due.
 
 When the end action fires, the session is removed (`session = null`); a `running` one is appended to `history` as `ended`. A session that began before the current Windows logon is removed without any action; a `running` one goes to `history` as `interrupted`.
 
 ## `history`
-Append-only list of running Sessions that ended (`status` `ended` | `interrupted`) plus `ended_at`. Nothing reads it yet.
+Append-only list of running Sessions that ended (`status` `ended` | `interrupted`) plus `ended_at` (for `interrupted`, the time it was noticed, not the real end: use `last_seen`). Read by the usage screen (`cutoff/usage.py`).
 
 ## File shape
 ```json

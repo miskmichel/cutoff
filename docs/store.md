@@ -49,6 +49,10 @@ State file access and the session rules from §2. Pure functions on a `state` di
 - **What it does:** when the chosen time is up; when the end action runs (`ends_at + notice_seconds`, 0 if the field is missing or for the prompt's grace); seconds until `ends_at` (negative during the notice); due = choosing/running and `at >= enforce_at`.
 - **How it works:** remaining is always derived, never stored, so sleep can't pause the clock. The notice is part of the session (not read live from settings) so the End task and the UI agree on one enforce time.
 
+### `touch(home, session_id, at) -> bool` / `HEARTBEAT_SECONDS = 60` (cutoff/store.py)
+- **What it does:** writes `last_seen` on the running session; the UI calls it once a minute. Returns False (and writes nothing) for another/no session, a non-running one, or from 5 s before `ends_at` on.
+- **How it works:** gives an early shutdown a real end time (±1 min) for the usage screen; `_close` copies the session into history, so `last_seen` travels with it. The cut-off before the end stops a late heartbeat from writing back a session the enforcer just ended.
+
 ### `started_before(session, moment) -> bool` (cutoff/store.py)
 - **What it does:** True if the session's `started_at` is before `moment` (the current Windows logon). False for no session or no moment.
 

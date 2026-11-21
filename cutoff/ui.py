@@ -4,7 +4,9 @@ import math
 import tkinter as tk
 from tkinter import font as tkfont
 
-from . import enforcer, scene, store, theme, tray
+from datetime import timedelta
+
+from . import enforcer, scene, store, theme, tray, usage
 
 MIN_TICK_MS = 50
 ERROR_ALREADY_EXISTS = 183
@@ -23,6 +25,35 @@ def action_phrase(action, soon=False):
     if action == "shutdown":
         return "Shuts down" if not soon else "Shutting down"
     return "Locks" if not soon else "Locking"
+
+
+WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+          "November", "December")
+
+
+def day_tip(d):
+    """Hover text for a heatmap day."""
+    label = f"{WEEKDAYS[d.date.weekday()][:3]} {d.date.day} {MONTHS[d.date.month - 1][:3]}"
+    if not d.has_data:
+        return f"{label} · no data yet"
+    n = len(d.breaks)
+    return f"{label} · {usage.fmt_minutes(d.total)} in {n} {'break' if n == 1 else 'breaks'}" if n else f"{label} · no breaks"
+
+
+def timeline_range(d):
+    """(from_hour, to_hour) for a day's timeline: its active hours plus a margin, at least 6 hours."""
+    if not d.pieces:
+        return 8, 24
+    lo = max(0, int(d.pieces[0].start_min // 60) - 1)
+    hi = min(24, max(math.ceil((p.start_min + max(p.minutes, p.brk.limit if p.brk.start.date() == d.date else 0)) / 60)
+                     for p in d.pieces) + 1)
+    while hi - lo < 6:
+        if lo > 0:
+            lo -= 1
+        if hi - lo < 6 and hi < 24:
+            hi += 1
+    return lo, hi
 
 
 def icon_label(left, warn):
@@ -73,6 +104,9 @@ class App:
         self.images = {}     # rendered shapes, cached and kept alive
         self.buttons = 0
         self.tray = None     # tray icon while a session runs
+        self.last_touch = None   # last "still here" heartbeat written
+        self.spin_paused = False  # turbines hidden behind the usage screen
+        self.uk = (1.0, 0.0, 0.0)  # usage screen: scale vs 1366x768, x/y offset
 
     # ---- lifecycle ---------------------------------------------------------
 
@@ -118,6 +152,10 @@ class App:
             self.root.destroy()
             return
         left = store.remaining(self.session, now)  # negative during the notice
+        if self.session["status"] == "running" and (
+                self.last_touch is None or (now - self.last_touch).total_seconds() >= store.HEARTBEAT_SECONDS):
+            store.touch(self.home, self.session["id"], now)  # "still here": gives early shutdowns a real end
+            self.last_touch = now
         if self.status:
             self.status(left)
         # Wake just after the displayed second changes (once a second, not 4x): halves idle CPU.
@@ -160,18 +198,19 @@ class App:
         m, top = theme.MARGIN * self.u, 3.1 * self.u
         d = max(8, round(1.5 * self.u))
         self.images["mark"] = scene.sun_mark(r, d)
-        c.create_image(m, top, anchor="w", image=self.images["mark"])
+        c.create_image(m, top, anchor="w", image=self.images["mark"], tags="chrome")
         x = m + d + 0.7 * self.u
-        word = c.create_text(x, top, anchor="w", text=" ".join("CUTOFF"), font=self.f_mark, fill=theme.INK)
+        word = c.create_text(x, top, anchor="w", text=" ".join("CUTOFF"), font=self.f_mark, fill=theme.INK, tags="chrome")
         if self.os.dry_run:
             c.create_text(c.bbox(word)[2] + 1.2 * self.u, top, anchor="w", text="DRY RUN · nothing will lock",
-                          font=self.f_mark, fill=theme.TERRACOTTA)
+                          font=self.f_mark, fill=theme.TERRACOTTA, tags="chrome")
         r.focus_force()
 
     def spin(self, item, frames, interval_ms, i=0):
         if self.canvas is None:
             return
-        self.canvas.itemconfig(item, image=frames[i])
+        if not self.spin_paused:
+            self.canvas.itemconfig(item, image=frames[i])
         self.root.after(interval_ms, self.spin, item, frames, interval_ms, (i + 1) % len(frames))
 
     def clear(self):
@@ -180,6 +219,7 @@ class App:
         self.widgets = []
         self.canvas.delete("content")
         self.canvas.config(cursor="")
+        self.spin_paused = False  # show_usage pauses it again
 
     def shape(self, kind, w, h):
         key = (kind, int(w), int(h))
@@ -274,6 +314,7 @@ class App:
         c, u, W = self.canvas, self.u, self.W
         settings = store.load(self.home)["settings"]
         self.link(W - theme.MARGIN * u, 3.1 * u, "Settings", self.show_settings)
+        self.link(W - theme.MARGIN * u - self.f_label.measure("Settings") - 2.4 * u, 3.1 * u, "Your usage", self.show_usage)
 
         y = theme.TOP * u
         q = c.create_text(W / 2, y, anchor="n", text=QUESTION, font=self.f_q, fill=theme.INK, tags="content")
@@ -376,6 +417,220 @@ class App:
         self.button(W / 2 - bw / 2 - 0.5 * u, y, "Back", self.show_prompt, kind="outline", font=self.f_label, size=(bw, bh))
         self.button(W / 2 + bw / 2 + 0.5 * u, y, "Save", lambda: self.save_settings(fields), font=self.f_label, size=(bw, bh))
         self.grace_line()
+
+    # ---- "Your usage" (plate A of design/usage.html; only reachable from the prompt) ----
+    # Laid out in the plate's 1366x768 coordinates, scaled by k and centered (self.uk = k, ox, oy).
+    # u* helpers take plate coordinates; text y is the baseline, like the SVG mock.
+
+    def ufont(self, size, kind="sans"):
+        k = self.uk[0]
+        key = ("ufont", kind, max(8, round(size * k)))
+        if key not in self.images:
+            fam = {"sans": theme.SANS, "semi": theme.SANS_SEMIBOLD, "serif": theme.SERIF}[kind]
+            self.images[key] = tkfont.Font(self.root, family=family(self.root, fam), size=-key[2])
+        return self.images[key]
+
+    def utext(self, x, y, s, size, kind="sans", fill=theme.INK, anchor="w", tags=("content",)):
+        k, ox, oy = self.uk
+        return self.canvas.create_text(ox + x * k, oy + (y - size * 0.34) * k, text=s, font=self.ufont(size, kind),
+                                       fill=fill, anchor=anchor, tags=tags)
+
+    def uimg(self, key, make, x, y, anchor="nw", tags=("content",)):
+        k, ox, oy = self.uk
+        if key not in self.images:
+            self.images[key] = make()
+        return self.canvas.create_image(ox + x * k, oy + y * k, image=self.images[key], anchor=anchor, tags=tags)
+
+    def ucard(self, x, y, w, h, r=16, fill=theme.CARD, outline=theme.LINE, width=1.0, tags=("content",)):
+        k = self.uk[0]
+        W, H, R = max(1, round(w * k)), max(1, round(h * k)), r * k
+        return self.uimg(("ucard", W, H, round(R, 1), fill, outline, width), lambda: scene.card(
+            self.root, W, H, R, fill=fill, outline=outline, width=max(1.0, width * k) if outline else 1.0), x, y, tags=tags)
+
+    def udot(self, x, y, d, color, tags=("content",)):
+        D = max(3, round(d * self.uk[0]))
+        return self.uimg(("udot", D, color), lambda: scene.dot(self.root, D, color), x, y, anchor="center", tags=tags)
+
+    def uclick(self, item, command, on_enter=None, on_leave=None):
+        c = self.canvas
+        c.tag_bind(item, "<ButtonRelease-1>", lambda e: command())
+        c.tag_bind(item, "<Enter>", lambda e: (c.config(cursor="hand2"), on_enter and on_enter()))
+        c.tag_bind(item, "<Leave>", lambda e: (c.config(cursor=""), on_leave and on_leave()))
+
+    def show_usage(self):
+        self.build_stage()
+        self.clear()
+        self.spin_paused = True  # the scene is covered; don't animate what nobody sees
+        c, W, H = self.canvas, self.W, self.H
+        k = min(W / 1366, H / 768)
+        self.uk = (k, (W - 1366 * k) / 2, (H - 768 * k) / 2)
+        try:
+            history = store.load(self.home)["history"]
+        except store.StateError:
+            history = []
+        s = self.usage_summary = usage.summarize(history, store.now().date())
+
+        c.create_rectangle(0, 0, W, H, fill=theme.CREAM, outline="", tags="content")
+        band = self.images.get(("band", W, k)) or self.images.setdefault(("band", W, k), scene.hills_band(self.root, W, k))
+        c.create_image(0, H, anchor="sw", image=band, tags="content")
+        c.tag_raise("chrome")
+
+        # top bar right: the prompt's grace countdown keeps running here, then Back
+        back = self.utext(1320, 47, "←  Back", 14, fill=theme.MUTED, anchor="e")
+        self.uclick(back, self.show_prompt, lambda: c.itemconfig(back, fill=theme.INK),
+                    lambda: c.itemconfig(back, fill=theme.MUTED))
+        grace = self.utext(1236, 47, "", 13, fill=theme.FAINT, anchor="e")
+        verb = action_phrase(self.session["end_action"])
+        self.status = lambda left: c.itemconfig(grace, text=f"{verb} in {fmt(left)} if you don't choose  ·")
+
+        self.utext(46, 108, "Your breaks", 40, "serif")
+        since = f"since {s.first.day} {MONTHS[s.first.month - 1]}" if s.first else "nothing recorded yet"
+        self.utext(46, 136, f"Last {usage.WEEKS} weeks · {since} · click a day to look closer", 15, fill=theme.MUTED)
+        self.usage_tiles(s)
+        self.usage_heatmap(s)
+        self.usage_hours(s)
+        self.usage_day(s.today)
+
+    def usage_tiles(self, s):
+        fm = usage.fmt_minutes
+        if s.week_delta is None:
+            delta, tone = "no full last week yet", theme.MUTED
+        else:
+            delta = f"{'↓' if s.week_delta <= 0 else '↑'} {abs(s.week_delta)}% vs last week so far"
+            tone = theme.MOSS if s.week_delta <= 0 else theme.TERRACOTTA
+        tiles = (("THIS WEEK", fm(s.this_week), delta, tone),
+                 ("DAILY AVERAGE", fm(s.avg) if s.avg is not None else "—", f"last {usage.RECENT_DAYS} days", theme.MUTED),
+                 ("USED OF PLANNED", f"{s.used_of_planned}%" if s.used_of_planned is not None else "—",
+                  f"stopped early {s.early} {'time' if s.early == 1 else 'times'}", theme.MUTED),
+                 ("LATE NIGHTS", str(s.late), f"after 23:00 · last {usage.RECENT_DAYS} days", theme.MUTED))
+        for i, (label, value, sub, tone) in enumerate(tiles):
+            x = 46 + i * 211.5
+            self.ucard(x, 158, 199.5, 98)
+            self.utext(x + 18, 184, " ".join(label), 11, "semi", fill=theme.FAINT)
+            self.utext(x + 18, 220, value, 28, "serif")
+            self.utext(x + 18, 242, sub, 12, fill=tone)
+
+    def usage_heatmap(self, s):
+        c, k = self.canvas, self.uk[0]
+        self.ucard(46, 270, 834, 250)
+        self.utext(70, 302, "Every day", 20, "serif")
+        hover = self.utext(176, 302, "", 12.5, fill=theme.MUTED)
+        # legend
+        self.utext(720, 302, "Less", 12, fill=theme.FAINT, anchor="e")
+        for i, color in enumerate(theme.HEAT):
+            self.ucard(728 + i * 17, 291, 13, 13, r=4, fill=color, outline=None)
+        self.utext(832, 302, "More", 12, fill=theme.FAINT)
+
+        step, gx, gy, offset = 26, 104, 336, s.days[0].date.weekday()
+        for row, name in ((0, "Mon"), (2, "Wed"), (4, "Fri")):
+            self.utext(92, gy + row * step + 15, name, 11.5, fill=theme.FAINT, anchor="e")
+        labelled = set()
+        self.day_cells = {}
+        for i, d in enumerate(s.days):
+            col = (i + offset) // 7
+            x, y = gx + col * step, gy + d.date.weekday() * step
+            if d.date.day <= 7 and d.date.month not in labelled and (d.date.weekday() == 0 or i == 0):
+                labelled.add(d.date.month)
+                self.utext(x, gy - 10, MONTHS[d.date.month - 1][:3], 12, fill=theme.MUTED)
+            if d.has_data:
+                item = self.ucard(x, y, 21, 21, r=6, fill=theme.HEAT[usage.level(d.total)], outline=None)
+            else:  # before Cutoff existed: an outline, so it doesn't read as "zero use"
+                item = self.ucard(x, y, 21, 21, r=6, fill=None, outline=theme.LINE)
+            self.day_cells[d.date] = (x, y)
+            tip = day_tip(d)
+            self.uclick(item, lambda dd=d.date: self.usage_day(dd),
+                        lambda t=tip: c.itemconfig(hover, text=t), lambda: c.itemconfig(hover, text=""))
+        x, y = self.day_cells[s.today]
+        self.sel_ring = self.ucard(x - 3, y - 3, 27, 27, r=8, fill=None, outline=theme.INK, width=2)
+
+        cols = (len(s.days) + offset + 6) // 7
+        right = gx + cols * step + 28
+        best = s.busiest_day
+        self.utext(right, 356, "Busiest day", 12, fill=theme.FAINT)
+        self.utext(right, 380, usage.fmt_minutes(best.total) if best else "—", 22, "serif")
+        if best:
+            self.utext(right, 400, f"{WEEKDAYS[best.date.weekday()][:3]} {best.date.day} {MONTHS[best.date.month - 1]}", 12.5, fill=theme.MUTED)
+        self.utext(right, 440, "Days with no breaks", 12, fill=theme.FAINT)
+        self.utext(right, 464, str(s.days_off), 22, "serif")
+        self.utext(right, 484, "since Cutoff started" if s.first else "", 12.5, fill=theme.MUTED)
+
+    def usage_hours(self, s):
+        self.ucard(46, 534, 834, 156)
+        self.utext(70, 564, "When you take breaks", 20, "serif")
+        busiest = f" · busiest {s.busiest_hour:02d}:00" if s.busiest_hour is not None else ""
+        self.utext(856, 564, f"average minutes per hour, last {usage.RECENT_DAYS} days{busiest}", 12.5, fill=theme.MUTED, anchor="e")
+        bx = 76
+        self.ucard(bx - 4, 582, 6 * 32.5, 76, r=8, fill=theme.NIGHT, outline=None)
+        self.utext(bx + 4, 596, "night", 11, fill=theme.FAINT)
+        top = max(s.hours) or 1
+        for h, v in enumerate(s.hours):
+            bh = max(3, v / top * 60)
+            self.ucard(bx + h * 32.5, 652 - bh, 22, bh, r=6, outline=None,
+                       fill=theme.SUN if h == s.busiest_hour else theme.HILL_MID)
+            if h % 3 == 0:
+                self.utext(bx + h * 32.5 + 11, 676, f"{h:02d}", 11.5, fill=theme.FAINT, anchor="center")
+
+    def usage_day(self, when):
+        """(Re)draw the right-hand panel for one day and move the selection ring there."""
+        s, c, k, ox, oy = self.usage_summary, self.canvas, *self.uk
+        c.delete("day")
+        x, y = self.day_cells[when]
+        c.coords(self.sel_ring, ox + (x - 3) * k, oy + (y - 3) * k)
+        d, T = s.day(when), ("content", "day")
+        self.ucard(904, 158, 416, 532, tags=T)
+        self.utext(928, 194, " ".join(WEEKDAYS[when.weekday()].upper()), 11.5, "semi", fill=theme.FAINT, tags=T)
+        self.utext(928, 230, f"{when.day} {MONTHS[when.month - 1]}", 30, "serif", tags=T)
+        if not d.has_data:
+            self.utext(928, 262, "No data yet", 16, "semi", tags=T)
+            self.utext(1112, 430, "Cutoff wasn't recording yet.", 16, "serif", fill=theme.MUTED, anchor="center", tags=T)
+            return
+        n = len(d.breaks)
+        self.utext(928, 262, f"{usage.fmt_minutes(d.total)} · {n} {'break' if n == 1 else 'breaks'}" if n else "No breaks", 16, "semi", tags=T)
+        text, tone = s.compare(d)
+        self.utext(1296, 262, text, 13, fill={"above": theme.TERRACOTTA, "below": theme.MOSS}.get(tone, theme.MUTED), anchor="e", tags=T)
+        self.usage_timeline(d, 928, 292, 368, T)
+        for i, b in enumerate(d.breaks[:5]):
+            yy = 378 + i * 34
+            self.udot(934, yy - 5, 10, theme.SUN if b.early else theme.MOSS, tags=T)
+            end = b.start + timedelta(minutes=b.used)
+            self.utext(950, yy, f"{b.start:%H:%M} – {end:%H:%M}", 14.5, "semi", tags=T)
+            line = (f"{'≈ ' if b.approx else ''}{usage.fmt_minutes(b.used)} of {b.limit} · you stopped early" if b.early
+                    else f"{b.limit} min · Cutoff ended it")
+            self.utext(1296, yy, line, 13.5, fill=theme.MUTED, anchor="e", tags=T)
+            if i < min(5, n) - 1:
+                self.ucard(928, yy + 13, 368, 1, r=0, fill=theme.LINE, outline=None, tags=T)
+        if n > 5:
+            self.utext(928, 378 + 5 * 34, f"+ {n - 5} more", 13, fill=theme.FAINT, tags=T)
+        if not n:
+            self.utext(1112, 430, "Nothing to show. Enjoy the sun.", 16, "serif", fill=theme.MUTED, anchor="center", tags=T)
+        self.ucard(928, 572, 368, 1, r=0, fill=theme.LINE, outline=None, tags=T)
+        for i, (label, value) in enumerate((("Planned", d.planned), ("Used", d.total), ("Longest break", d.longest))):
+            self.utext(928 + i * 128, 598, label, 12, fill=theme.FAINT, tags=T)
+            self.utext(928 + i * 128, 626, usage.fmt_minutes(value) if n else "—", 22, "serif", tags=T)
+        self.udot(934, 664, 10, theme.MOSS, tags=T)
+        self.utext(946, 669, "Cutoff ended it", 12, fill=theme.MUTED, tags=T)
+        self.udot(1062, 664, 10, theme.SUN, tags=T)
+        self.utext(1074, 669, "you stopped early", 12, fill=theme.MUTED, tags=T)
+        self.ucard(1196, 657, 22, 14, r=5, fill=None, outline=theme.PLANNED, tags=T)
+        self.utext(1224, 669, "planned", 12, fill=theme.MUTED, tags=T)
+
+    def usage_timeline(self, d, x, y, w, T):
+        """The day's breaks on a track zoomed to its active hours (at least 6 h)."""
+        lo, hi = timeline_range(d)
+        span, X = (hi - lo) * 60, lambda m: x + (m - lo * 60) / ((hi - lo) * 60) * w
+        every = 1 if hi - lo <= 8 else 2 if hi - lo <= 14 else 3
+        self.ucard(x, y, w, 22, r=11, fill=theme.TRACK, outline=None, tags=T)
+        k, ox, oy = self.uk
+        for h in range(lo, hi + 1, every):
+            self.canvas.create_line(ox + X(h * 60) * k, oy + (y - 4) * k, ox + X(h * 60) * k, oy + (y + 26) * k,
+                                    fill=theme.LINE, tags=T)
+            self.utext(X(h * 60), y + 44, f"{h % 24:02d}:00", 12, fill=theme.FAINT, anchor="center", tags=T)
+        for p in d.pieces:
+            if p.brk.start.date() == d.date:  # planned outline only where the break began
+                pw = max(4, p.brk.limit / span * w)
+                self.ucard(X(p.start_min), y + 1, min(pw, x + w - X(p.start_min)), 20, r=5, fill=None, outline=theme.PLANNED, tags=T)
+            uw = max(4, p.minutes / span * w)
+            self.ucard(X(p.start_min), y + 4, uw, 14, r=3, fill=theme.SUN if p.brk.early else theme.MOSS, outline=None, tags=T)
 
     def save_settings(self, fields):
         try:
