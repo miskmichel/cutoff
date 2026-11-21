@@ -84,6 +84,61 @@ class TrayTest(unittest.TestCase):
             t._call = lambda *a: 1
             t.remove()
 
+    def test_left_click_reaches_handler_through_tk_event_loop(self):
+        """The shell posts CALLBACK_MESSAGE to our hidden window; Tk's loop must dispatch it to on_click."""
+        import tkinter as tk
+        root = tk.Tk()
+        root.withdraw()
+        clicks = []
+        t = tray.Tray(on_click=lambda: clicks.append(1))
+        try:
+            post = ctypes.windll.user32.PostMessageW
+            post.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
+            post(t.hwnd, tray.CALLBACK_MESSAGE, 1, 0x0200)        # mouse move: ignored
+            post(t.hwnd, tray.CALLBACK_MESSAGE, 1, 0x0205)        # right button up: ignored (no menu)
+            post(t.hwnd, tray.CALLBACK_MESSAGE, 1, tray.WM_LBUTTONUP)
+            for _ in range(20):
+                root.update()
+            self.assertEqual(clicks, [1])
+        finally:
+            t._call = lambda *a: 1
+            t.remove()
+            root.destroy()
+
+    def test_click_opens_usage_window_inside_mainloop(self):
+        """Regression: calling Tk from the click handler crashed Python inside mainloop (fatal GIL error).
+        Runs in a child process so a crash fails the test instead of killing the test runner."""
+        import subprocess
+        import sys
+        import textwrap
+        code = textwrap.dedent("""
+            import ctypes, sys, tempfile
+            from datetime import timedelta
+            from cutoff import enforcer, store, tray, ui
+            home = tempfile.mkdtemp()
+            state = store.default_state()
+            store.start_session(state, 5, store.now())
+            store.save(home, state)
+            app = ui.App(home, enforcer.DryRunOS())
+            post = ctypes.windll.user32.PostMessageW
+            post.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
+            result = {}
+            def click():
+                post(app.tray.hwnd, tray.CALLBACK_MESSAGE, 1, tray.WM_LBUTTONUP)
+            def check():
+                result["open"] = app.uwin is not None
+                app.root.destroy()
+            app.root.after(400, click)
+            app.root.after(1500, check)
+            app.start()
+            enforcer.unregister(home, "End")
+            print("OPEN" if result.get("open") else "CLOSED")
+        """)
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60,
+                           cwd=str(__import__("pathlib").Path(__file__).resolve().parent.parent))
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        self.assertIn("OPEN", r.stdout)
+
     def test_tip_is_truncated_to_fit(self):
         t = tray.Tray()
         try:

@@ -9,6 +9,7 @@ from datetime import timedelta
 from . import enforcer, scene, store, theme, tray, usage
 
 MIN_TICK_MS = 50
+CLICK_POLL_MS = 150   # how often a tray click flag is picked up
 ERROR_ALREADY_EXISTS = 183
 QUESTION = "How long will you use this laptop?"
 SUBTITLE = "Decide now, while you're fresh. At zero, it locks."
@@ -106,7 +107,11 @@ class App:
         self.tray = None     # tray icon while a session runs
         self.last_touch = None   # last "still here" heartbeat written
         self.spin_paused = False  # turbines hidden behind the usage screen
-        self.uk = (1.0, 0.0, 0.0)  # usage screen: scale vs 1366x768, x/y offset
+        self.uk = (1.0, 0.0, 0.0)  # usage page: scale vs 1366x768, x/y offset
+        self.ucanvas = None      # canvas the usage page is drawn on (stage or window)
+        self.uwin = None         # usage window opened from the tray during a session
+        self.usession = None     # its "time left" text item
+        self.last_left = None    # latest seconds-left, for a freshly drawn usage window
 
     # ---- lifecycle ---------------------------------------------------------
 
@@ -432,14 +437,14 @@ class App:
 
     def utext(self, x, y, s, size, kind="sans", fill=theme.INK, anchor="w", tags=("content",)):
         k, ox, oy = self.uk
-        return self.canvas.create_text(ox + x * k, oy + (y - size * 0.34) * k, text=s, font=self.ufont(size, kind),
-                                       fill=fill, anchor=anchor, tags=tags)
+        return self.ucanvas.create_text(ox + x * k, oy + (y - size * 0.34) * k, text=s, font=self.ufont(size, kind),
+                                        fill=fill, anchor=anchor, tags=tags)
 
     def uimg(self, key, make, x, y, anchor="nw", tags=("content",)):
         k, ox, oy = self.uk
         if key not in self.images:
             self.images[key] = make()
-        return self.canvas.create_image(ox + x * k, oy + y * k, image=self.images[key], anchor=anchor, tags=tags)
+        return self.ucanvas.create_image(ox + x * k, oy + y * k, image=self.images[key], anchor=anchor, tags=tags)
 
     def ucard(self, x, y, w, h, r=16, fill=theme.CARD, outline=theme.LINE, width=1.0, tags=("content",)):
         k = self.uk[0]
@@ -452,16 +457,92 @@ class App:
         return self.uimg(("udot", D, color), lambda: scene.dot(self.root, D, color), x, y, anchor="center", tags=tags)
 
     def uclick(self, item, command, on_enter=None, on_leave=None):
-        c = self.canvas
+        c = self.ucanvas
         c.tag_bind(item, "<ButtonRelease-1>", lambda e: command())
         c.tag_bind(item, "<Enter>", lambda e: (c.config(cursor="hand2"), on_enter and on_enter()))
         c.tag_bind(item, "<Leave>", lambda e: (c.config(cursor=""), on_leave and on_leave()))
 
     def show_usage(self):
+        """From the prompt: the usage page on the full-screen stage. The grace countdown keeps running."""
         self.build_stage()
         self.clear()
         self.spin_paused = True  # the scene is covered; don't animate what nobody sees
-        c, W, H = self.canvas, self.W, self.H
+        c = self.canvas
+        self.draw_usage(c, self.W, self.H)
+        back = self.utext(1320, 47, "←  Back", 14, fill=theme.MUTED, anchor="e")
+        self.uclick(back, self.show_prompt, lambda: c.itemconfig(back, fill=theme.INK),
+                    lambda: c.itemconfig(back, fill=theme.MUTED))
+        grace = self.utext(1236, 47, "", 13, fill=theme.FAINT, anchor="e")
+        verb = action_phrase(self.session["end_action"])
+        self.status = lambda left: c.itemconfig(grace, text=f"{verb} in {fmt(left)} if you don't choose  ·")
+
+    def open_usage_window(self):
+        """During a session (tray icon click): the usage page in a normal, maximized, closable window.
+        A second click brings the open window to the front. Nothing here can pause or end the session."""
+        if self.uwin is not None:
+            self.uwin.deiconify()
+            self.bring_to_front(self.uwin)
+            return
+        w = self.uwin = tk.Toplevel(self.root)
+        w.title("Cutoff · Your usage")
+        w.configure(bg=theme.CREAM)
+        w.protocol("WM_DELETE_WINDOW", self.close_usage_window)
+        w.state("zoomed")
+        c = tk.Canvas(w, bg=theme.CREAM, highlightthickness=0, bd=0)
+        c.pack(fill="both", expand=True)
+        w.update_idletasks()
+        size = [None]
+
+        def redraw(_event=None):
+            W, H = max(400, c.winfo_width()), max(300, c.winfo_height())
+            if size[0] == (W, H) or self.uwin is None:
+                return
+            size[0] = (W, H)
+            c.delete("all")
+            self.draw_usage(c, W, H)
+            self.usession = self.utext(1320, 47, "", 14, "semi", fill=theme.MUTED, anchor="e")
+            if self.last_left is not None:
+                self.update_usage_window(self.last_left)
+        c.bind("<Configure>", lambda e: w.after(80, redraw))  # debounced: maximize/resize fires several events
+        w.after(50, redraw)
+        self.bring_to_front(w)
+
+    @staticmethod
+    def bring_to_front(w):
+        """Windows' focus-stealing prevention can leave a new window behind the app in use (seen 2026-11-21
+        in the dry run). Topmost for a moment puts it in front; then it becomes a normal window again."""
+        w.attributes("-topmost", True)
+        w.lift()
+        w.focus_force()
+        w.after(400, lambda: w.winfo_exists() and w.attributes("-topmost", False))
+
+    def flag_click(self):
+        """Tray click handler: runs inside Windows' message dispatch, so plain Python only, no Tk."""
+        self.click_pending = True
+
+    def poll_clicks(self):
+        if self.click_pending:
+            self.click_pending = False
+            if self.last_left is None or self.last_left > 0:  # not once the notice is up
+                self.open_usage_window()
+        self.root.after(CLICK_POLL_MS, self.poll_clicks)
+
+    def update_usage_window(self, left):
+        """Top-right of the usage window: the running session's time left."""
+        if self.uwin is None or self.usession is None:
+            return
+        verb = "shuts down" if self.session["end_action"] == "shutdown" else "locks"
+        at = store.ends_at(self.session).astimezone().strftime("%H:%M")
+        self.ucanvas.itemconfig(self.usession, text=f"{fmt(left)} left  ·  {verb} at {at}")
+
+    def close_usage_window(self):
+        if self.uwin is not None:
+            self.uwin.destroy()
+        self.uwin = self.usession = None
+
+    def draw_usage(self, c, W, H):
+        """Draw the whole usage page (except the top-right corner) on canvas c of size W x H."""
+        self.ucanvas = c
         k = min(W / 1366, H / 768)
         self.uk = (k, (W - 1366 * k) / 2, (H - 768 * k) / 2)
         try:
@@ -473,15 +554,13 @@ class App:
         c.create_rectangle(0, 0, W, H, fill=theme.CREAM, outline="", tags="content")
         band = self.images.get(("band", W, k)) or self.images.setdefault(("band", W, k), scene.hills_band(self.root, W, k))
         c.create_image(0, H, anchor="sw", image=band, tags="content")
-        c.tag_raise("chrome")
-
-        # top bar right: the prompt's grace countdown keeps running here, then Back
-        back = self.utext(1320, 47, "←  Back", 14, fill=theme.MUTED, anchor="e")
-        self.uclick(back, self.show_prompt, lambda: c.itemconfig(back, fill=theme.INK),
-                    lambda: c.itemconfig(back, fill=theme.MUTED))
-        grace = self.utext(1236, 47, "", 13, fill=theme.FAINT, anchor="e")
-        verb = action_phrase(self.session["end_action"])
-        self.status = lambda left: c.itemconfig(grace, text=f"{verb} in {fmt(left)} if you don't choose  ·")
+        # top-left mark, drawn here so the page looks the same on the stage and in the window
+        D = max(8, round(20 * k))
+        self.uimg(("umark", D), lambda: scene.sun_mark(self.root, D), 52, 42, anchor="center")
+        word = self.utext(70, 47, " ".join("CUTOFF"), 12.5, "semi")
+        if self.os.dry_run:
+            self.utext(70 + (c.bbox(word)[2] - c.bbox(word)[0]) / k + 18, 47, "DRY RUN · nothing will lock", 12.5,
+                       "semi", fill=theme.TERRACOTTA)
 
         self.utext(46, 108, "Your breaks", 40, "serif")
         since = f"since {s.first.day} {MONTHS[s.first.month - 1]}" if s.first else "nothing recorded yet"
@@ -511,7 +590,7 @@ class App:
             self.utext(x + 18, 242, sub, 12, fill=tone)
 
     def usage_heatmap(self, s):
-        c, k = self.canvas, self.uk[0]
+        c = self.ucanvas
         self.ucard(46, 270, 834, 250)
         self.utext(70, 302, "Every day", 20, "serif")
         hover = self.utext(176, 302, "", 12.5, fill=theme.MUTED)
@@ -572,7 +651,7 @@ class App:
 
     def usage_day(self, when):
         """(Re)draw the right-hand panel for one day and move the selection ring there."""
-        s, c, k, ox, oy = self.usage_summary, self.canvas, *self.uk
+        s, c, k, ox, oy = self.usage_summary, self.ucanvas, *self.uk
         c.delete("day")
         x, y = self.day_cells[when]
         c.coords(self.sel_ring, ox + (x - 3) * k, oy + (y - 3) * k)
@@ -622,7 +701,7 @@ class App:
         self.ucard(x, y, w, 22, r=11, fill=theme.TRACK, outline=None, tags=T)
         k, ox, oy = self.uk
         for h in range(lo, hi + 1, every):
-            self.canvas.create_line(ox + X(h * 60) * k, oy + (y - 4) * k, ox + X(h * 60) * k, oy + (y + 26) * k,
+            self.ucanvas.create_line(ox + X(h * 60) * k, oy + (y - 4) * k, ox + X(h * 60) * k, oy + (y + 26) * k,
                                     fill=theme.LINE, tags=T)
             self.utext(X(h * 60), y + 44, f"{h % 24:02d}:00", 12, fill=theme.FAINT, anchor="center", tags=T)
         for p in d.pieces:
@@ -662,7 +741,12 @@ class App:
             self.canvas = None
         r.attributes("-fullscreen", False)
         r.withdraw()
-        self.tray = tray.Tray()
+        # Left click opens the usage window. The click arrives inside Tk's own message dispatch, where calling
+        # any Tk function kills Python (GIL/Tcl-lock fatal error, seen 2026-11-21), so it only sets a flag
+        # that a short Tk timer picks up.
+        self.click_pending = False
+        self.tray = tray.Tray(on_click=self.flag_click)
+        self.poll_clicks()
         size = tray.icon_size()
         icons, current, notice = {}, [None], [None]
         notice_total = self.session.get("notice_seconds", 0)
@@ -679,8 +763,12 @@ class App:
             if current[0] not in (None, key):  # free the previous icon once it's no longer shown
                 ctypes.windll.user32.DestroyIcon(icons.pop(current[0]))
             current[0] = key
+            self.last_left = left
+            if not up:
+                self.update_usage_window(left)
             if up:
                 if notice[0] is None:
+                    self.close_usage_window()  # time's up: the notice card takes over
                     notice[0] = self.show_notice()
                 notice[0](shown_left)
         self.status = status

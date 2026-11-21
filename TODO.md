@@ -58,6 +58,11 @@ Work top-down. Each group points to its `docs/` file.
 - [x] Built: `cutoff/usage.py` (12 tests), screen in `ui.py`, "Your usage" link on the prompt (`docs/usage.md`)
 - [x] Verified: fixture history screenshot matches plate A; click redraws the day; real history shows "since 20 November"; 1.8% CPU
 - [ ] Human: open it from the prompt and look (the click and real-data screenshots were partly covered by the Alt+Tab switcher)
+- [x] Tray click during a session opens it in a maximized window (time left top right; closes at time's up). Fixed a fatal crash (Tk called inside the click dispatch) and the window opening behind the active app
+- [ ] Human: click the tray icon in a real session (the dry run could only simulate the click)
+
+## 9. Evening routine (hard-coded, no setting)
+- [ ] Spec: blocked 19:00–24:00; sessions capped at 19:00; opening the laptop then → "See you tomorrow" card, then the end action
 
 ## Later (not started)
 - [ ] Single .exe packaging, if wanted

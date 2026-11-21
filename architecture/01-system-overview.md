@@ -6,7 +6,7 @@ Make the break limit a decision made in advance, not in the moment.
 ## Flow (what the human sees)
 1. Log in to or unlock the laptop. The **limit prompt** appears automatically, full-screen and on top. It can't be closed (close button and Alt+F4 do nothing).
 2. Pick a preset or type minutes (capped by `max_minutes`). If nothing is picked within 2 minutes (`CHOOSE_SECONDS`), the laptop locks or shuts down anyway.
-3. Nothing stays on screen: a tray icon by the clock shows the minutes left (hover: `Cutoff · 14:30 left · locks at 15:56`).
+3. Nothing stays on screen: a tray icon by the clock shows the minutes left (hover: `Cutoff · 14:30 left · locks at 15:56`). Clicking it opens "Your usage" in a normal window (read-only; can't pause or end the session).
 4. When the chosen time is up, a **notice card** pops up centered, on top of everything, and can't be closed: "Time's up. Save your work now. Shutting down in 0:30" (`notice_seconds`, default 30). The tray icon turns orange and counts the same seconds.
 5. At the end of the notice the end action runs. After unlock, the prompt appears again: a new session needs a new decision.
 6. Settings (end action lock/shutdown, presets, max, time to save) and "Your usage" (heatmap of days, hours, day detail) are reachable only from the prompt, i.e. never during a running session; the prompt's grace countdown keeps running there.
