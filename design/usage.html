@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cutoff usage plates</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #ecebe6; color: #1e2b26; font: 15px/1.55 "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+  main { max-width: 1200px; margin: 0 auto; padding: 36px 16px 80px; }
+  h1 { margin: 0 0 6px; font: 600 28px "Segoe UI Variable Display", "Segoe UI"; }
+  .lede { margin: 0; color: #56625b; max-width: 78ch; }
+  .rec { margin: 20px 0 32px; padding: 14px 18px; background: #fff; border-left: 4px solid #e9a23b; border-radius: 0 10px 10px 0; }
+  .plate { background: #fff; padding: 22px; margin: 0 0 30px; border-radius: 16px; }
+  .plate h2 { margin: 0; font: 600 20px "Segoe UI Variable Display", "Segoe UI"; }
+  .plate h2 small { font: 400 14px "Segoe UI"; color: #7a847e; margin-left: 8px; }
+  .mood { margin: 2px 0 16px; color: #56625b; }
+  .screen { display: block; width: 100%; height: auto; border-radius: 10px; }
+  svg text { font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+  svg .serif { font-family: "Sitka Display", "Sitka Heading", Georgia, serif; }
+  svg .semi { font-weight: 600; }
+  svg .hit { cursor: pointer; }
+  svg .hit:hover > .face { stroke: #1f3a30; stroke-width: 1.5; }
+  .sample { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: #f6e3b5; color: #7a5a12; font-size: 12px; font-weight: 600; vertical-align: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cutoff: usage screen plates <span class="sample">sample data</span></h1>
+  <p class="lede">Three directions for the "Your usage" screen inside Cutoff, drawn at your laptop's 1366×768. Same Sunrise palette and fonts as the app. Everything is clickable: pick any day in the heatmap, calendar or bars to open its deep dive. The numbers are generated sample data shaped like real breaks (lunch and evening, more on weekends); the real screen uses your Cutoff history.</p>
+  <div class="rec"><b>Recommendation: A · Garden.</b> It answers the three questions at a glance, on one calm screen: <i>how much</i> (the stat tiles), <i>which days</i> (the heatmap) and <i>which hours</i> (the hour profile), with the clicked day's timeline always visible on the right. B is the most beautiful single object (the day ring) but shows less at once; C is the most analytical.</div>
+
+  <section class="plate"><h2>A · Garden <small>recommended</small></h2><p class="mood">Stat tiles on top, a calendar heatmap of every day, "when you take breaks" by hour, and the selected day's timeline and sessions on the right. Hills along the bottom tie it to the prompt screen.</p><svg class="screen" id="A" viewBox="0 0 1366 768"></svg></section>
+  <section class="plate"><h2>B · Almanac</h2><p class="mood">Editorial: one big number, a quiet column of stats, three month calendars, and the selected day drawn as a 24-hour ring, like a sundial, with each break as an arc.</p><svg class="screen" id="B" viewBox="0 0 1366 768"></svg></section>
+  <section class="plate"><h2>C · Rhythm</h2><p class="mood">Analytical: a bar for every day, a weekday × hour dot grid showing your habits, and the selected day as a full-width strip.</p><svg class="screen" id="C" viewBox="0 0 1366 768"></svg></section>
+</main>
+<script>
+// ---------- palette (Sunrise tokens) ----------
+const P = { cream: "#f6f1e4", card: "#fbf8f0", line: "#e4dccb", ink: "#1f3a30", muted: "#5f6f64", faint: "#9aa59c",
+  moss: "#2f5d50", sun: "#f2b544", halo: "#f6e3b5", terra: "#d7653f", hillBack: "#c9dabd", hillMid: "#93b88c", hillFront: "#3f6e57", track: "#ebe5d5" };
+const SCALE = ["#ebe5d5", "#d9e5cf", "#b5cfa9", "#80aa86", "#4f7f62", "#2f5d50"];
+const level = m => m <= 0 ? 0 : m < 15 ? 1 : m < 30 ? 2 : m < 60 ? 3 : m < 90 ? 4 : 5;
+
+// ---------- sample data (seeded, so every reload is identical) ----------
+const DAY = 86400000, TODAY = new Date(2026, 10, 21), N = 140;
+let seed = 20261121;
+const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const pick = a => a[Math.floor(rnd() * a.length)];
+const days = [];
+for (let i = N - 1; i >= 0; i--) {
+  const date = new Date(TODAY.getTime() - i * DAY), dow = (date.getDay() + 6) % 7, weekend = dow >= 5;
+  const n = rnd() < 0.1 ? 0 : weekend ? 2 + Math.floor(rnd() * 3) : 1 + Math.floor(rnd() * 2.6);
+  const slots = weekend ? [10.5, 13, 15.5, 17, 20, 21.5, 23.4] : [12.4, 12.8, 19, 20.5, 21.6, 23.2];
+  let sessions = [];
+  for (let k = 0; k < n; k++) {
+    const limit = pick([10, 15, 15, 25, 25, 30, 45]), early = rnd() < 0.22;
+    const used = early ? Math.max(2, Math.round(limit * (0.2 + rnd() * 0.6))) : limit + 0.5;
+    sessions.push({ start: Math.round((pick(slots) + (rnd() - 0.5)) * 60), limit, used, early });
+  }
+  sessions.sort((a, b) => a.start - b.start);
+  for (let k = 1; k < sessions.length; k++)   // no overlaps: at least 10 min between breaks
+    sessions[k].start = Math.max(sessions[k].start, sessions[k - 1].start + sessions[k - 1].used + 10);
+  sessions = sessions.filter(s => s.start + s.used < 24 * 60);
+  days.push({ date, dow, sessions, total: sessions.reduce((t, s) => t + s.used, 0) });
+}
+
+// ---------- metrics ----------
+const sum = a => a.reduce((x, y) => x + y, 0);
+const last = n => days.slice(-n);
+const weekStart = days.length - 1 - days[days.length - 1].dow;
+const thisWeek = sum(days.slice(weekStart).map(d => d.total));
+const lastWeek = sum(days.slice(weekStart - 7, weekStart).map(d => d.total));
+const lastWeekSoFar = sum(days.slice(weekStart - 7, weekStart - 7 + days[days.length - 1].dow + 1).map(d => d.total));
+const weekDelta = Math.round((thisWeek / lastWeekSoFar - 1) * 100);
+const m30 = last(30), s30 = m30.flatMap(d => d.sessions);
+const avg30 = sum(m30.map(d => d.total)) / 30;
+const usedOfPlanned = Math.round(sum(s30.map(s => s.used)) / sum(s30.map(s => s.limit)) * 100);
+const early30 = s30.filter(s => s.early).length;
+const late30 = s30.filter(s => s.start >= 23 * 60 || s.start < 4 * 60).length;
+const hours = Array(24).fill(0);
+m30.forEach(d => d.sessions.forEach(s => { for (let t = s.start; t < s.start + s.used; t++) hours[Math.floor(t / 60) % 24] += 1 / 30; }));
+const busiest = hours.indexOf(Math.max(...hours));
+const grid = Array.from({ length: 7 }, () => Array(24).fill(0));   // weekday x hour, avg minutes
+const weeksIn = N / 7;
+days.forEach(d => d.sessions.forEach(s => { for (let t = s.start; t < s.start + s.used; t++) grid[d.dow][Math.floor(t / 60) % 24] += 1 / weeksIn; }));
+
+// ---------- formatting ----------
+const dur = m => { m = Math.round(m); if (m < 60) return `${m} min`; const h = Math.floor(m / 60), r = m % 60; return r ? `${h} h ${String(r).padStart(2, "0")}` : `${h} h`; };
+const hm = t => `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(Math.round(t % 60)).padStart(2, "0")}`;
+const WD = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const longDate = d => `${d.date.getDate()} ${MON[d.date.getMonth()]}`;
+
+// ---------- svg helpers ----------
+const NS = "http://www.w3.org/2000/svg";
+function el(parent, tag, attrs = {}, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+}
+const txt = (p, x, y, s, size, attrs = {}) => el(p, "text", { x, y, "font-size": size, fill: P.ink, ...attrs }, s);
+const card = (p, x, y, w, h) => el(p, "rect", { x, y, width: w, height: h, rx: 16, fill: P.card, stroke: P.line });
+function base(svg, title, sub) {
+  svg.innerHTML = "";
+  el(svg, "rect", { width: 1366, height: 768, fill: P.cream });
+  el(svg, "circle", { cx: 1250, cy: 768, r: 66, fill: P.halo });
+  el(svg, "circle", { cx: 1250, cy: 768, r: 44, fill: P.sun });
+  el(svg, "path", { d: "M0,716 C300,690 520,708 800,718 C1080,728 1300,700 1366,704 V768 H0 Z", fill: P.hillBack });
+  el(svg, "path", { d: "M0,738 C260,716 560,730 820,742 C1080,754 1300,728 1366,734 V768 H0 Z", fill: P.hillMid });
+  el(svg, "path", { d: "M0,756 C320,742 640,752 900,758 C1160,764 1360,750 1366,752 V768 H0 Z", fill: P.hillFront });
+  el(svg, "circle", { cx: 52, cy: 42, r: 5, fill: P.sun });
+  el(svg, "circle", { cx: 52, cy: 42, r: 9, fill: "none", stroke: P.sun, "stroke-width": 1.6 });
+  txt(svg, 70, 47, "C U T O F F", 12.5, { class: "semi" });
+  txt(svg, 1320, 47, "←  Back", 14, { fill: P.muted, "text-anchor": "end" });
+  txt(svg, 46, 108, title, 40, { class: "serif" });
+  txt(svg, 46, 136, sub, 15, { fill: P.muted });
+}
+function hit(parent, onClick, title) {
+  const g = el(parent, "g", { class: "hit" });
+  g.addEventListener("click", onClick);
+  if (title) el(g, "title", {}, title);
+  return g;
+}
+const dayTitle = d => `${WD[d.dow]}, ${longDate(d)}: ${d.total ? dur(d.total) + " in " + d.sessions.length + (d.sessions.length > 1 ? " breaks" : " break") : "no breaks"}`;
+function sessionLine(s) {
+  return s.early ? `${dur(s.used)} of ${s.limit} · you stopped early` : `${s.limit} min · Cutoff ended it`;
+}
+function compare(d) {
+  const diff = Math.round(d.total - avg30);
+  if (!d.total) return ["A day off.", P.moss];
+  if (Math.abs(diff) < 5) return ["Right on your average", P.muted];
+  return diff > 0 ? [`${dur(diff)} above your average`, P.terra] : [`${dur(-diff)} below your average`, P.moss];
+}
+function range(d) {
+  // Zoom the timeline to the hours this day was active (at least 6 h), so a 15-minute break isn't a dot.
+  if (!d.sessions.length) return [8, 24];
+  let from = Math.max(0, Math.floor(d.sessions[0].start / 60) - 1);
+  const lastS = d.sessions[d.sessions.length - 1];
+  let to = Math.min(24, Math.ceil((lastS.start + Math.max(lastS.used, lastS.limit)) / 60) + 1);
+  while (to - from < 6) { if (from > 0) from--; if (to - from < 6 && to < 24) to++; }
+  return [from, to];
+}
+function timeline(svg, d, x, y, w) {
+  const [from, to] = range(d), span = (to - from) * 60, X = t => x + (t - from * 60) / span * w;
+  const every = to - from <= 8 ? 1 : to - from <= 14 ? 2 : 3;
+  el(svg, "rect", { x, y, width: w, height: 22, rx: 11, fill: P.track });
+  for (let h = from; h <= to; h += every) {
+    el(svg, "line", { x1: X(h * 60), x2: X(h * 60), y1: y - 4, y2: y + 26, stroke: P.line });
+    txt(svg, X(h * 60), y + 44, `${String(h % 24).padStart(2, "0")}:00`, 12, { fill: P.faint, "text-anchor": "middle" });
+  }
+  d.sessions.forEach(s => {
+    const pw = Math.max(4, s.limit / span * w), uw = Math.max(4, s.used / span * w);
+    el(svg, "rect", { x: X(s.start), y: y + 1, width: pw, height: 20, rx: Math.min(5, pw / 2), fill: "none", stroke: "#93b88c", "stroke-dasharray": "3 2" });
+    el(svg, "rect", { x: X(s.start), y: y + 4, width: uw, height: 14, rx: Math.min(3, uw / 2), fill: s.early ? P.sun : P.moss });
+  });
+}
+function sessionList(svg, d, x, y, w, max = 6, step = 34) {
+  d.sessions.slice(0, max).forEach((s, i) => {
+    const yy = y + i * step;
+    el(svg, "circle", { cx: x + 6, cy: yy - 5, r: 5, fill: s.early ? P.sun : P.moss });
+    txt(svg, x + 22, yy, `${hm(s.start)} – ${hm(s.start + s.used)}`, 14.5, { class: "semi" });
+    txt(svg, x + w, yy, sessionLine(s), 13.5, { fill: P.muted, "text-anchor": "end" });
+    if (i < Math.min(max, d.sessions.length) - 1) el(svg, "line", { x1: x, x2: x + w, y1: yy + 13, y2: yy + 13, stroke: P.line });
+  });
+  if (d.sessions.length > max) txt(svg, x, y + max * step, `+ ${d.sessions.length - max} more`, 13, { fill: P.faint });
+}
+function legend(svg, x, y) {
+  txt(svg, x, y + 11, "Less", 12, { fill: P.faint, "text-anchor": "end" });
+  SCALE.forEach((c, i) => el(svg, "rect", { x: x + 8 + i * 17, y, width: 13, height: 13, rx: 4, fill: c }));
+  txt(svg, x + 8 + 6 * 17 + 4, y + 11, "More", 12, { fill: P.faint });
+}
+
+// ---------- A · Garden ----------
+const A = { sel: N - 1 };
+function renderA() {
+  const svg = document.getElementById("A"), d = days[A.sel];
+  base(svg, "Your breaks", "Last 20 weeks · click a day to look closer");
+  // stat tiles
+  const tiles = [
+    ["THIS WEEK", dur(thisWeek), `${weekDelta <= 0 ? "↓" : "↑"} ${Math.abs(weekDelta)}% vs last week so far`, weekDelta <= 0 ? P.moss : P.terra],
+    ["DAILY AVERAGE", dur(avg30), "last 30 days", P.muted],
+    ["USED OF PLANNED", `${usedOfPlanned}%`, `stopped early ${early30} times`, P.muted],
+    ["LATE NIGHTS", String(late30), "after 23:00 · last 30 days", P.muted],
+  ];
+  tiles.forEach(([k, v, s, c], i) => {
+    const x = 46 + i * 211.5;
+    card(svg, x, 158, 199.5, 98);
+    txt(svg, x + 18, 184, k, 11, { fill: P.faint, class: "semi", "letter-spacing": 1.2 });
+    txt(svg, x + 18, 220, v, 28, { class: "serif" });
+    txt(svg, x + 18, 242, s, 12, { fill: c });
+  });
+  // heatmap
+  card(svg, 46, 270, 834, 250);
+  txt(svg, 70, 302, "Every day", 20, { class: "serif" });
+  legend(svg, 720, 291);
+  const step = 26, gx = 104, gy = 336, offset = days[0].dow;
+  ["Mon", "Wed", "Fri"].forEach((w, i) => txt(svg, 92, gy + (i * 2) * step + 15, w, 11.5, { fill: P.faint, "text-anchor": "end" }));
+  let lastMonth = -1;
+  days.forEach((day, i) => {
+    const col = Math.floor((i + offset) / 7), x = gx + col * step, y = gy + day.dow * step;
+    if (day.dow === 0 || i === 0) {
+      const m = day.date.getMonth();
+      if (m !== lastMonth && day.date.getDate() <= 7 + (i === 0 ? 31 : 0)) { txt(svg, x, gy - 10, MON[m].slice(0, 3), 12, { fill: P.muted }); lastMonth = m; }
+    }
+    const g = hit(svg, () => { A.sel = i; renderA(); }, dayTitle(day));
+    el(g, "rect", { class: "face", x, y, width: 21, height: 21, rx: 6, fill: SCALE[level(day.total)] });
+    if (i === A.sel) el(svg, "rect", { x: x - 3, y: y - 3, width: 27, height: 27, rx: 8, fill: "none", stroke: P.ink, "stroke-width": 2 });
+  });
+  const cols = Math.ceil((N + offset) / 7), right = gx + cols * step + 28;
+  txt(svg, right, 356, "Busiest day", 12, { fill: P.faint });
+  const best = days.reduce((a, b) => b.total > a.total ? b : a);
+  txt(svg, right, 380, dur(best.total), 22, { class: "serif" });
+  txt(svg, right, 400, `${WD[best.dow].slice(0, 3)} ${longDate(best)}`, 12.5, { fill: P.muted });
+  txt(svg, right, 440, "Days with no breaks", 12, { fill: P.faint });
+  txt(svg, right, 464, String(days.filter(x => !x.total).length), 22, { class: "serif" });
+  txt(svg, right, 484, "in 20 weeks", 12.5, { fill: P.muted });
+  // hours
+  card(svg, 46, 534, 834, 156);
+  txt(svg, 70, 564, "When you take breaks", 20, { class: "serif" });
+  txt(svg, 856, 564, `average minutes per hour, last 30 days · busiest ${String(busiest).padStart(2, "0")}:00`, 12.5, { fill: P.muted, "text-anchor": "end" });
+  const max = Math.max(...hours), bx = 76;
+  el(svg, "rect", { x: bx - 4, y: 582, width: 6 * 32.5, height: 76, rx: 8, fill: "#f1ecdf" });
+  txt(svg, bx + 4, 596, "night", 11, { fill: P.faint });
+  hours.forEach((v, h) => {
+    const bh = Math.max(3, v / max * 60), x = bx + h * 32.5;
+    el(svg, "rect", { x, y: 652 - bh, width: 22, height: bh, rx: 6, fill: h === busiest ? P.sun : P.hillMid });
+    if (h % 3 === 0) txt(svg, x + 11, 676, String(h).padStart(2, "0"), 11.5, { fill: P.faint, "text-anchor": "middle" });
+  });
+  // day panel
+  card(svg, 904, 158, 416, 532);
+  txt(svg, 928, 194, WD[d.dow].toUpperCase(), 11.5, { fill: P.faint, class: "semi", "letter-spacing": 1.2 });
+  txt(svg, 928, 230, longDate(d), 30, { class: "serif" });
+  txt(svg, 928, 262, d.total ? `${dur(d.total)} · ${d.sessions.length} ${d.sessions.length > 1 ? "breaks" : "break"}` : "No breaks", 16, { class: "semi" });
+  const [cmp, cc] = compare(d);
+  txt(svg, 1296, 262, cmp, 13, { fill: cc, "text-anchor": "end" });
+  timeline(svg, d, 928, 292, 368);
+  sessionList(svg, d, 928, 378, 368, 5);
+  if (!d.total) txt(svg, 1112, 430, "Nothing to show. Enjoy the sun.", 16, { fill: P.muted, "text-anchor": "middle", class: "serif" });
+  el(svg, "line", { x1: 928, x2: 1296, y1: 572, y2: 572, stroke: P.line });
+  const planned = sum(d.sessions.map(s => s.limit)), longest = Math.max(0, ...d.sessions.map(s => s.used));
+  [["Planned", d.total ? dur(planned) : "—"], ["Used", d.total ? dur(d.total) : "—"], ["Longest break", d.total ? dur(longest) : "—"]]
+    .forEach(([k, v], i) => { txt(svg, 928 + i * 128, 598, k, 12, { fill: P.faint }); txt(svg, 928 + i * 128, 626, v, 22, { class: "serif" }); });
+  el(svg, "circle", { cx: 934, cy: 664, r: 5, fill: P.moss }); txt(svg, 946, 669, "Cutoff ended it", 12, { fill: P.muted });
+  el(svg, "circle", { cx: 1062, cy: 664, r: 5, fill: P.sun }); txt(svg, 1074, 669, "you stopped early", 12, { fill: P.muted });
+  el(svg, "rect", { x: 1196, y: 657, width: 22, height: 14, rx: 6, fill: "none", stroke: "#b5cfa9", "stroke-dasharray": "3 3" }); txt(svg, 1224, 669, "planned", 12, { fill: P.muted });
+}
+
+// ---------- B · Almanac ----------
+const B = { sel: N - 1 };
+function renderB() {
+  const svg = document.getElementById("B"), d = days[B.sel];
+  base(svg, "Your breaks", "An almanac of the last three months");
+  txt(svg, 46, 196, "LAST 30 DAYS", 11.5, { fill: P.faint, class: "semi", "letter-spacing": 1.2 });
+  txt(svg, 40, 290, String(Math.round(avg30)), 112, { class: "serif" });
+  txt(svg, 46, 336, "minutes a day, on average", 15, { fill: P.muted });
+  const rows = [["This week", dur(thisWeek)], ["vs same days last week", `${weekDelta <= 0 ? "↓" : "↑"} ${Math.abs(weekDelta)}%`],
+    ["Used of what you planned", `${usedOfPlanned}%`], ["Stopped early", `${early30} times`], ["Late nights", String(late30)], ["Favourite hour", `${String(busiest).padStart(2, "0")}:00`]];
+  rows.forEach(([k, v], i) => {
+    const y = 396 + i * 46;
+    el(svg, "line", { x1: 46, x2: 350, y1: y - 26, y2: y - 26, stroke: P.line });
+    txt(svg, 46, y, k, 14.5, { fill: P.muted });
+    txt(svg, 350, y, v, 17, { class: "semi", "text-anchor": "end", fill: i === 1 ? (weekDelta <= 0 ? P.moss : P.terra) : P.ink });
+  });
+  // three month calendars
+  [8, 9, 10].forEach((m, k) => {
+    const x0 = 420 + k * 310, y0 = 120;
+    txt(svg, x0, y0 + 36, MON[m], 22, { class: "serif" });
+    "MTWTFSS".split("").forEach((c, i) => txt(svg, x0 + i * 38 + 15, y0 + 64, c, 11.5, { fill: P.faint, "text-anchor": "middle" }));
+    const first = new Date(2026, m, 1), lead = (first.getDay() + 6) % 7, len = new Date(2026, m + 1, 0).getDate();
+    for (let dd = 1; dd <= len; dd++) {
+      const pos = lead + dd - 1, x = x0 + (pos % 7) * 38, y = y0 + 76 + Math.floor(pos / 7) * 38;
+      const idx = days.findIndex(z => z.date.getMonth() === m && z.date.getDate() === dd);
+      if (idx < 0) { el(svg, "rect", { x, y, width: 30, height: 30, rx: 9, fill: "none", stroke: P.line, "stroke-dasharray": "2 3" }); continue; }
+      const day = days[idx], lv = level(day.total);
+      const g = hit(svg, () => { B.sel = idx; renderB(); }, dayTitle(day));
+      el(g, "rect", { class: "face", x, y, width: 30, height: 30, rx: 9, fill: SCALE[lv] });
+      el(g, "text", { x: x + 15, y: y + 19.5, "font-size": 11.5, "text-anchor": "middle", fill: lv >= 4 ? P.cream : P.ink }, String(dd));
+      if (idx === B.sel) el(svg, "rect", { x: x - 3, y: y - 3, width: 36, height: 36, rx: 11, fill: "none", stroke: P.ink, "stroke-width": 2 });
+    }
+  });
+  legend(svg, 1196, 112);
+  // day ring
+  const cx = 540, cy = 568, R = 92;
+  el(svg, "circle", { cx, cy, r: R, fill: "none", stroke: P.track, "stroke-width": 20 });
+  const pt = (t, r) => { const a = t / 1440 * 2 * Math.PI - Math.PI / 2; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+  [0, 6, 12, 18].forEach(h => { const [x, y] = pt(h * 60, R + 28); txt(svg, x, y + 4, String(h).padStart(2, "0"), 12, { fill: P.faint, "text-anchor": "middle" }); });
+  d.sessions.forEach(s => {
+    const [x1, y1] = pt(s.start, R), [x2, y2] = pt(s.start + Math.max(s.used, 4), R), big = s.used > 720 ? 1 : 0;
+    el(svg, "path", { d: `M${x1},${y1} A${R},${R} 0 ${big} 1 ${x2},${y2}`, fill: "none", stroke: s.early ? P.sun : P.moss, "stroke-width": 20, "stroke-linecap": "round" });
+  });
+  el(svg, "circle", { cx, cy, r: 56, fill: P.halo });
+  txt(svg, cx, cy + 4, d.total ? dur(d.total) : "—", 24, { class: "serif", "text-anchor": "middle" });
+  txt(svg, cx, cy + 26, d.total ? `${d.sessions.length} ${d.sessions.length > 1 ? "breaks" : "break"}` : "day off", 12.5, { fill: P.muted, "text-anchor": "middle" });
+  txt(svg, 700, 470, WD[d.dow].toUpperCase(), 11.5, { fill: P.faint, class: "semi", "letter-spacing": 1.2 });
+  txt(svg, 700, 504, longDate(d), 30, { class: "serif" });
+  const [cmp, cc] = compare(d);
+  txt(svg, 1320, 504, cmp, 13.5, { fill: cc, "text-anchor": "end" });
+  sessionList(svg, d, 700, 548, 620, 4, 36);
+}
+
+// ---------- C · Rhythm ----------
+const C = { sel: N - 1 };
+function renderC() {
+  const svg = document.getElementById("C"), d = days[C.sel];
+  base(svg, "Your rhythm", "Every day for 20 weeks, and the hours you reach for the laptop");
+  card(svg, 46, 154, 1274, 150);
+  const bw = 1226 / N, max = Math.max(...days.map(z => z.total));
+  days.forEach((day, i) => {
+    const h = Math.max(2, day.total / max * 96), x = 70 + i * bw;
+    if (day.dow === 5) el(svg, "rect", { x: x - 1, y: 172, width: bw * 2, height: 104, rx: 3, fill: "#f3eee2" });
+    const g = hit(svg, () => { C.sel = i; renderC(); }, dayTitle(day));
+    el(g, "rect", { x: x - 1, y: 170, width: bw, height: 108, fill: "transparent" });
+    el(g, "rect", { class: "face", x, y: 276 - h, width: bw - 2.5, height: h, rx: 2.5, fill: i === C.sel ? P.sun : SCALE[Math.max(2, level(day.total))] });
+    if (day.date.getDate() === 1) txt(svg, x, 294, MON[day.date.getMonth()].slice(0, 3), 12, { fill: P.faint });
+  });
+  txt(svg, 1296, 186, "weekends shaded", 12, { fill: P.faint, "text-anchor": "end" });
+  // punchcard
+  card(svg, 46, 320, 820, 252);
+  txt(svg, 70, 352, "Your week, hour by hour", 20, { class: "serif" });
+  txt(svg, 842, 352, "average minutes in each hour", 12.5, { fill: P.muted, "text-anchor": "end" });
+  const gmax = Math.max(...grid.flat());
+  ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach((w, r) => {
+    txt(svg, 102, 388 + r * 24 + 4, w, 12, { fill: P.faint, "text-anchor": "end" });
+    grid[r].forEach((v, h) => {
+      const rad = v <= 0.05 ? 1.6 : 2.5 + Math.sqrt(v / gmax) * 8.5;
+      el(svg, "circle", { cx: 126 + h * 30, cy: 388 + r * 24, r: rad, fill: v <= 0.05 ? P.line : (h >= 23 || h < 5) ? P.terra : P.moss, opacity: v <= 0.05 ? 1 : 0.35 + 0.65 * Math.sqrt(v / gmax) });
+    });
+  });
+  [0, 6, 12, 18, 23].forEach(h => txt(svg, 126 + h * 30, 562, String(h).padStart(2, "0"), 11.5, { fill: P.faint, "text-anchor": "middle" }));
+  // stats
+  const tiles = [["This week", dur(thisWeek), `${weekDelta <= 0 ? "↓" : "↑"} ${Math.abs(weekDelta)}% vs last`], ["Daily average", dur(avg30), "last 30 days"],
+    ["Used of planned", `${usedOfPlanned}%`, `${early30} early stops`], ["Late nights", String(late30), "after 23:00"]];
+  tiles.forEach(([k, v, s], i) => {
+    const x = 882 + (i % 2) * 223, y = 320 + Math.floor(i / 2) * 130;
+    card(svg, x, y, 215, 122);
+    txt(svg, x + 18, y + 30, k, 13, { fill: P.muted });
+    txt(svg, x + 18, y + 74, v, 32, { class: "serif" });
+    txt(svg, x + 18, y + 100, s, 12.5, { fill: P.faint });
+  });
+  // day strip
+  card(svg, 46, 588, 1274, 102);
+  txt(svg, 70, 624, `${WD[d.dow]}, ${longDate(d)}`, 20, { class: "serif" });
+  const [cmp, cc] = compare(d);
+  txt(svg, 70, 650, d.total ? `${dur(d.total)} · ${d.sessions.length} ${d.sessions.length > 1 ? "breaks" : "break"}` : "No breaks", 14, { class: "semi" });
+  txt(svg, 70, 672, cmp, 12.5, { fill: cc });
+  timeline(svg, d, 330, 616, 966);
+}
+
+renderA(); renderB(); renderC();
+
+// Screenshot mode: usage.html#A shows only screen A at its real 1366x768.
+const only = location.hash.slice(1);
+if (["A", "B", "C"].includes(only)) {
+  const svg = document.getElementById(only);
+  document.body.replaceChildren(svg);
+  document.body.style.background = P.cream;
+  Object.assign(svg.style, { width: "1366px", height: "768px", borderRadius: "0" });
+}
+</script>
+</body>
+</html>

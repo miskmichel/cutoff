@@ -49,6 +49,11 @@ Work top-down. Each group points to its `docs/` file.
 - [x] Verified in dry-run under pythonw: real tray text counts down and into the notice; notice card screenshot; End task fired exactly at end + 30 s; stale session at boot → "interrupted" via both the task and the UI
 - [ ] Human: confirm all three on real use
 
+## 8. Usage screen ("Your usage", inside Cutoff, Cutoff sessions only)
+- [x] Design plates A Garden / B Almanac / C Rhythm with sample data (`design/usage.html`)
+- [ ] Human: pick a direction
+- [ ] Spec: data fixes (real end of early-stopped sessions via a once-a-minute "still here" note), screen behaviour, how we'll know it works
+- [ ] Build in tkinter + GDI+ (Sunrise), link from the prompt's top bar
+
 ## Later (not started)
 - [ ] Single .exe packaging, if wanted
-- [ ] History/stats view
