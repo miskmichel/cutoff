@@ -53,18 +53,23 @@ class Tray:
         self._call = ctypes.windll.shell32.Shell_NotifyIconW
 
     def show(self, hicon, tip):
-        """Add the icon, or update it. Re-adds if the update fails (Explorer restarted)."""
+        """Add the icon, or update it. Never gets stuck: a failed call is retried the other way.
+
+        Shell_NotifyIcon fails transiently when Explorer is busy (e.g. right after logon). The old
+        version then set shown=False and only ever retried ADD, which fails while the icon still
+        exists, so the icon froze for the rest of the session (seen 2026-11-20: stuck on "29:07 left").
+        """
         self.data.uFlags = NIF_ICON | NIF_TIP
         self.data.hIcon = hicon
         self.data.szTip = tip[:127]
-        if self.shown and self._call(NIM_MODIFY, ctypes.byref(self.data)):
-            return
-        self.shown = bool(self._call(NIM_ADD, ctypes.byref(self.data)))
+        first, second = (NIM_MODIFY, NIM_ADD) if self.shown else (NIM_ADD, NIM_MODIFY)
+        if self._call(first, ctypes.byref(self.data)) or self._call(second, ctypes.byref(self.data)):
+            self.shown = True
+        # Both failed: keep `shown` as it was and try again on the next tick.
 
     def remove(self):
-        if self.shown:
-            self._call(NIM_DELETE, ctypes.byref(self.data))
-            self.shown = False
+        self._call(NIM_DELETE, ctypes.byref(self.data))  # always: harmless if it isn't there
+        self.shown = False
         if self.hwnd:
             ctypes.windll.user32.DestroyWindow(self.hwnd)
             self.hwnd = None

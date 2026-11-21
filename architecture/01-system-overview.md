@@ -7,13 +7,14 @@ Make the break limit a decision made in advance, not in the moment.
 1. Log in to or unlock the laptop. The **limit prompt** appears automatically, full-screen and on top. It can't be closed (close button and Alt+F4 do nothing).
 2. Pick a preset or type minutes (capped by `max_minutes`). If nothing is picked within 2 minutes (`CHOOSE_SECONDS`), the laptop locks or shuts down anyway.
 3. Nothing stays on screen: a tray icon by the clock shows the minutes left (hover: `Cutoff · 14:30 left · locks at 15:56`).
-4. In the last `warn_seconds` the icon turns orange and counts seconds, and a pill pops up bottom-right: `Locking in 0:42` / `Shutting down in 0:42`.
-5. At zero the end action runs. After unlock, the prompt appears again: a new session needs a new decision.
-6. Settings (end action lock/shutdown, presets, max, warning) are reachable only from the prompt, i.e. never during a running session.
+4. When the chosen time is up, a **notice card** pops up centered, on top of everything, and can't be closed: "Time's up. Save your work now. Shutting down in 0:30" (`notice_seconds`, default 30). The tray icon turns orange and counts the same seconds.
+5. At the end of the notice the end action runs. After unlock, the prompt appears again: a new session needs a new decision.
+6. Settings (end action lock/shutdown, presets, max, time to save) are reachable only from the prompt, i.e. never during a running session.
+7. Shutting down, restarting or signing out mid-session ends that session with no end action; the next logon asks fresh. Lock/unlock and sleep don't end it.
 
 ## Components
-- **UI** (`cutoff/ui.py`, `cutoff/tray.py`): prompt, settings, tray timer, warning pill. Writes sessions (§2) but holds no authoritative state; also triggers the end action itself at zero for precision.
-- **Enforcer** (`cutoff/enforcer.py`): a one-shot Windows scheduled task `<folder>\End` at `ends_at`, re-registered (same name, `/F`) every time a deadline is set: on prompt open (grace deadline) and on Start. Runs `python -m cutoff enforce --session <id>` even if the UI is closed, killed or crashed.
+- **UI** (`cutoff/ui.py`, `cutoff/tray.py`): prompt, settings, tray timer, notice card. Writes sessions (§2) but holds no authoritative state; also triggers the end action itself at the enforce time for precision.
+- **Enforcer** (`cutoff/enforcer.py`): a one-shot Windows scheduled task `<folder>\End` at the enforce time (`ends_at` + notice), re-registered (same name, `/F`) every time a deadline is set: on prompt open (grace deadline) and on Start. Runs `python -m cutoff enforce --session <id>` even if the UI is closed, killed or crashed.
 - **Launcher** (`cutoff/install.py`): scheduled task `<folder>\Launch` on logon + session unlock, runs the UI. A named mutex keeps one UI per home.
 - **Store** (`cutoff/store.py`): one JSON file (§2). The only source of truth.
 
@@ -24,10 +25,13 @@ If the timer lived only in the app, ending the process (Task Manager) would canc
 Without it, killing the prompt meant unlimited use, so "no session without a limit" would be false. Opening the prompt schedules the end action for 2 minutes later; picking a limit replaces that deadline.
 
 ## Why XML tasks, not `schtasks /SC ONCE`
-By default Windows tasks don't start on battery, and `/ST` has minute precision. The XML sets `DisallowStartIfOnBatteries=false`, `StartWhenAvailable=true` (a deadline missed while off/asleep runs at next chance), and second-precision `StartBoundary`.
+By default Windows tasks don't start on battery, and `/ST` has minute precision. The XML sets `DisallowStartIfOnBatteries=false`, `StartWhenAvailable=true` (a deadline missed while asleep runs on wake), and second-precision `StartBoundary`. A deadline missed because the laptop was off also runs at boot, but then finds the session began before the new logon and does nothing (§2).
+
+## Why "turned off = fresh start"
+The human's call (2026-11-21): a shutdown mid-session followed by a boot used to shut the laptop down again immediately, with no question. Restarting to get a fresh limit is no easier than waiting for the lock and choosing again, so it doesn't weaken the commitment.
 
 ## Fail closed
-Unreadable state at enforce time → lock. A stale End task (session id no longer current) → nothing.
+Unreadable state at enforce time → lock. A stale End task (session id no longer current, or session from before this logon) → nothing.
 
 ## Known gaps (accepted for now)
 Changing the system clock, deleting the scheduled tasks, or signing in as another user bypass it. It's a commitment device, not parental control.

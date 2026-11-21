@@ -44,6 +44,46 @@ class TrayTest(unittest.TestCase):
             self.assertTrue(h)
             ctypes.windll.user32.DestroyIcon(h)
 
+    def test_recovers_after_windows_rejects_an_update(self):
+        """Regression: one failed update used to freeze the icon for the rest of the session."""
+        t = tray.Tray()
+        calls, answers = [], []
+
+        def fake(op, _data):
+            calls.append(op)
+            return answers.pop(0)
+        t._call = fake
+        try:
+            answers[:] = [1]                       # first show: ADD works
+            t.show(1, "a")
+            answers[:] = [0, 0]                    # Explorer busy: MODIFY and ADD both fail
+            t.show(1, "b")
+            self.assertTrue(t.shown)               # still believed shown...
+            calls.clear()
+            answers[:] = [1]                       # ...so the next tick MODIFYs again, and it works
+            t.show(1, "c")
+            self.assertEqual(calls, [tray.NIM_MODIFY])
+            calls.clear()
+            answers[:] = [0, 1]                    # icon really gone (Explorer restarted): MODIFY fails, ADD works
+            t.show(1, "d")
+            self.assertEqual(calls, [tray.NIM_MODIFY, tray.NIM_ADD])
+            self.assertTrue(t.shown)
+        finally:
+            t._call = lambda *a: 1
+            t.remove()
+
+    def test_first_add_failing_falls_back_to_modify(self):
+        t = tray.Tray()
+        calls = []
+        t._call = lambda op, _d: calls.append(op) or (1 if op == tray.NIM_MODIFY else 0)
+        try:
+            t.show(1, "x")
+            self.assertEqual(calls, [tray.NIM_ADD, tray.NIM_MODIFY])
+            self.assertTrue(t.shown)
+        finally:
+            t._call = lambda *a: 1
+            t.remove()
+
     def test_tip_is_truncated_to_fit(self):
         t = tray.Tray()
         try:

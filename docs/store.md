@@ -3,7 +3,7 @@
 State file access and the session rules from §2. Pure functions on a `state` dict plus `load`/`save`; callers load, mutate, save.
 
 ### Constants (cutoff/store.py)
-- **What it does:** `VERSION=1`; `CHOOSE_SECONDS=120` grace on the prompt; `END_ACTIONS=("lock","shutdown")`; `DEFAULT_SETTINGS`.
+- **What it does:** `VERSION=1`; `CHOOSE_SECONDS=120` grace on the prompt; `END_ACTIONS=("lock","shutdown")`; `DEFAULT_SETTINGS` (incl. `notice_seconds=30`); `LEGACY_SETTINGS=("warn_seconds",)` dropped on load.
 - **How it works:** `CHOOSE_SECONDS` is a constant, not a setting: making it editable would add a bypass knob for no benefit.
 
 ### `StateError` / `RuleError` (cutoff/store.py)
@@ -25,7 +25,7 @@ State file access and the session rules from §2. Pure functions on a `state` di
 - **How it works:** aware datetimes everywhere so stored offsets compare correctly.
 
 ### `load(home) -> dict` (cutoff/store.py)
-- **What it does:** reads state; missing file → defaults; fills missing settings keys from defaults.
+- **What it does:** reads state; missing file → defaults; fills missing settings keys from defaults; drops legacy settings keys.
 - **Inputs / Outputs:** `home` path-like → state dict. Raises `StateError` on unreadable/invalid JSON.
 - **How it works:** doesn't repair on its own; the caller decides (UI resets, enforcer fails closed).
 
@@ -41,17 +41,20 @@ State file access and the session rules from §2. Pure functions on a `state` di
 - **How it works:** raises `RuleError` if a session is running. Replaces an older choosing session. The grace deadline is what makes killing the prompt pointless.
 
 ### `start_session(state, minutes, at) -> dict` (cutoff/store.py)
-- **What it does:** creates a `running` session of `minutes`, new id, end action copied from settings.
+- **What it does:** creates a `running` session of `minutes`, new id, `end_action` and `notice_seconds` copied from settings.
 - **Inputs / Outputs:** `minutes` must be an `int` in `1..max_minutes`, else `RuleError`. Returns the session (also stored in `state`).
 - **How it works:** a new id each time means the previous End task (grace) is recognisably stale even if it somehow survived.
 
-### `ends_at(session) -> datetime`, `remaining(session, at) -> float`, `is_due(session, at) -> bool` (cutoff/store.py)
-- **What it does:** deadline; seconds left (negative when past); due = choosing/running and `at >= ends_at`.
-- **How it works:** remaining is always derived, never stored, so sleep/reboot can't pause the clock.
+### `ends_at(session)`, `enforce_at(session)`, `remaining(session, at)`, `is_due(session, at)` (cutoff/store.py)
+- **What it does:** when the chosen time is up; when the end action runs (`ends_at + notice_seconds`, 0 if the field is missing or for the prompt's grace); seconds until `ends_at` (negative during the notice); due = choosing/running and `at >= enforce_at`.
+- **How it works:** remaining is always derived, never stored, so sleep can't pause the clock. The notice is part of the session (not read live from settings) so the End task and the UI agree on one enforce time.
 
-### `mark_ended(state, at)` (cutoff/store.py)
-- **What it does:** clears `state.session`; a `running` one goes to `history` with `ended_at`.
-- **How it works:** choosing sessions aren't history: no limit was ever picked.
+### `started_before(session, moment) -> bool` (cutoff/store.py)
+- **What it does:** True if the session's `started_at` is before `moment` (the current Windows logon). False for no session or no moment.
+
+### `mark_ended(state, at)` / `interrupt(state, at)` (cutoff/store.py)
+- **What it does:** clear `state.session`; a `running` one goes to `history` as `ended` (end action ran) or `interrupted` (laptop was turned off/restarted/signed out mid-session), with `ended_at`.
+- **How it works:** both use `_close`. Choosing sessions aren't history: no limit was ever picked.
 
 ### `update_settings(state, changes) -> dict` (cutoff/store.py)
 - **What it does:** validates and applies settings; a choosing session adopts the new `end_action`.

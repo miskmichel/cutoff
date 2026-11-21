@@ -39,9 +39,9 @@ Agree on the observable outcome before code. Behaviour words mean what the human
 
 ## Non-negotiables
 - The limit is chosen BEFORE use. No session without a limit.
-- When time is up, the lock/shutdown happens. No snooze, no extend, no cancel from inside a running session.
+- When time is up, a fixed notice (time to save) runs, then the lock/shutdown happens. No snooze, no extend, no cancel from inside a running session.
 - Closing, killing or crashing the app must not cancel the enforcement. Enforcement lives outside the UI process (§1, §2).
-- Rebooting must not reset the clock: a session that was running resumes, or enforces immediately if already expired.
+- A shutdown, restart or sign-out ends the session with no end action; the next logon asks again. Lock/unlock and sleep keep it running (expired during sleep → end action on wake).
 - Local only: no network, no accounts, no data leaves the laptop.
 - One data model (§2), one source of truth on disk; UI and enforcer both read it, never keep separate state.
 

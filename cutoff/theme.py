@@ -37,7 +37,7 @@ TOP = 11.0                 # question top
 # tray icon digits (GDI+ needs one exact family name)
 TRAY_FONT = "Segoe UI"
 
-# countdown chip, in px for a 1366-wide screen (scaled with screen width)
-CHIP_H = 46
-CHIP_FONT = 17
-CHIP_DOT = 14
+# "time's up" notice card, in px for a 1366-wide screen (scaled with screen width)
+NOTICE_W = 480
+NOTICE_H = 240
+NOTICE_RADIUS = 24

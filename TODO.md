@@ -27,7 +27,7 @@ Work top-down. Each group points to its `docs/` file.
 ## 4. Install: `docs/install.md`
 - [x] Register logon + unlock launch task; uninstall
 - [x] Real install on the laptop (`python -m cutoff install`, 2026-11-20)
-- [ ] Human: verify for real: kill the UI mid-session → still locks; reboot mid-session → resumes/enforces; lid closed past the deadline → locks on wake
+- [ ] Human: verify for real: kill the UI mid-session → still ends on time; shut down mid-session → next boot asks fresh (no shutdown); lid closed past the deadline → ends on wake
 
 ## 5. Tooling: `docs/tooling.md`
 - [x] Screenshot helper: crop to one window/region, print the delivered image size
@@ -41,6 +41,13 @@ Work top-down. Each group points to its `docs/` file.
 - [ ] Prompt CPU is 5–7% of one core (target was ~2%); only while the prompt is up. Revisit if it matters.
 - [x] Timer: tray icon with minutes left; warning pill only in the last minute (`docs/tray.md`)
 - [ ] Human: show the tray icon once (Settings → Taskbar → Other system tray icons → pythonw) and hover to check the text
+
+## 7. Fixes from first real use (2026-11-21): `docs/tray.md`, `docs/ui.md`, `docs/enforcer.md`
+- [x] Tray timer froze after a transient Explorer failure → `show` retries instead of sticking
+- [x] "Time's up" notice card: 30 s (setting "Time to save") before the end action; End task moved to end + notice; replaces the last-minute pill
+- [x] Shutdown/restart/sign-out mid-session → session interrupted, next logon asks fresh (was: shut down at boot)
+- [x] Verified in dry-run under pythonw: real tray text counts down and into the notice; notice card screenshot; End task fired exactly at end + 30 s; stale session at boot → "interrupted" via both the task and the UI
+- [ ] Human: confirm all three on real use
 
 ## Later (not started)
 - [ ] Single .exe packaging, if wanted

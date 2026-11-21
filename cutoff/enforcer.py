@@ -5,6 +5,7 @@ import hashlib
 import os
 import subprocess
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -53,8 +54,40 @@ def perform(home, action, os_):
     (os_.shutdown if action == "shutdown" else os_.lock)()
 
 
-def enforce_if_due(home, os_, at=None, session_id=None):
-    """Run the end action if the stored session is due. Returns what happened."""
+class _WTSINFOW(ctypes.Structure):
+    _fields_ = [("State", ctypes.c_int)] + [(n, ctypes.c_uint32) for n in (
+                    "SessionId", "IncomingBytes", "OutgoingBytes", "IncomingFrames", "OutgoingFrames",
+                    "IncomingCompressedBytes", "OutgoingCompressedBytes")] + [
+                ("WinStationName", ctypes.c_wchar * 32), ("Domain", ctypes.c_wchar * 17), ("UserName", ctypes.c_wchar * 21),
+                ("ConnectTime", ctypes.c_longlong), ("DisconnectTime", ctypes.c_longlong),
+                ("LastInputTime", ctypes.c_longlong), ("LogonTime", ctypes.c_longlong), ("CurrentTime", ctypes.c_longlong)]
+
+
+def logon_time():
+    """When the current Windows logon began (aware datetime), or None if Windows won't say.
+
+    A shutdown, restart or sign-out always means a new logon; lock/unlock and sleep don't.
+    Rejected: boot time from GetTickCount64, because Fast Startup keeps the kernel's uptime across shutdowns.
+    """
+    buf, size = ctypes.c_void_p(), ctypes.c_uint32()
+    wts = ctypes.windll.wtsapi32
+    if not wts.WTSQuerySessionInformationW(None, ctypes.c_uint32(0xFFFFFFFF), 24, ctypes.byref(buf), ctypes.byref(size)):
+        return None
+    try:
+        filetime = ctypes.cast(buf, ctypes.POINTER(_WTSINFOW)).contents.LogonTime
+    finally:
+        wts.WTSFreeMemory(buf)
+    if filetime <= 0:
+        return None
+    return (datetime(1601, 1, 1, tzinfo=timezone.utc) + timedelta(microseconds=filetime // 10)).astimezone()
+
+
+def enforce_if_due(home, os_, at=None, session_id=None, logon=None):
+    """Run the end action if the stored session is due. Returns what happened.
+
+    A session that began before the current Windows logon is dropped without any action
+    ("interrupted"): the laptop was turned off or signed out mid-session. `logon` defaults to logon_time().
+    """
     at = at or store.now()
     try:
         state = store.load(home)
@@ -64,6 +97,10 @@ def enforce_if_due(home, os_, at=None, session_id=None):
     session = state["session"]
     if not session:
         return "no-session"
+    if store.started_before(session, logon or logon_time()):
+        store.interrupt(state, at)
+        store.save(home, state)
+        return "interrupted"
     if session_id and session_id != session["id"]:
         return "stale"
     if not store.is_due(session, at):
@@ -144,8 +181,8 @@ def unregister(home, name, run=subprocess.run):
 
 
 def schedule_end(home, session, dry_run, run=subprocess.run):
-    """One-shot task at session.ends_at. Replaces any previous one (one task name, /F)."""
-    start = store.ends_at(session).astimezone().strftime("%Y-%m-%dT%H:%M:%S")  # local time, no offset
+    """One-shot task at the session's enforce time (end + notice). Replaces any previous one (one name, /F)."""
+    start = store.enforce_at(session).astimezone().strftime("%Y-%m-%dT%H:%M:%S")  # local time, no offset
     trigger = f"<TimeTrigger><StartBoundary>{start}</StartBoundary><Enabled>true</Enabled></TimeTrigger>"
     args = cli_args("enforce", home, dry_run, "--session", session["id"])
     register(home, "End", task_xml(trigger, args, "Cutoff: end the current session"), run)

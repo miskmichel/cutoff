@@ -48,8 +48,8 @@ class StoreTest(unittest.TestCase):
         s = store.start_session(state, 15, T0)
         self.assertEqual(store.ends_at(s), T0 + timedelta(minutes=15))
         self.assertEqual(store.remaining(s, T0 + timedelta(minutes=5)), 600)
-        self.assertFalse(store.is_due(s, T0 + timedelta(minutes=14, seconds=59)))
-        self.assertTrue(store.is_due(s, T0 + timedelta(minutes=15)))
+        self.assertFalse(store.is_due(s, T0 + timedelta(minutes=15)))               # time's up, notice starts
+        self.assertTrue(store.is_due(s, T0 + timedelta(minutes=15, seconds=30)))    # notice over
 
     def test_start_session_limits(self):
         state = store.default_state()
@@ -108,11 +108,52 @@ class StoreTest(unittest.TestCase):
 
     def test_settings_validation(self):
         state = store.default_state()
-        for bad in ({"end_action": "sleep"}, {"max_minutes": 0}, {"warn_seconds": -1},
+        for bad in ({"end_action": "sleep"}, {"max_minutes": 0}, {"notice_seconds": 4}, {"notice_seconds": 301},
                     {"presets_min": []}, {"presets_min": [90]}, {"presets_min": [1, 2, 3, 4, 5, 6, 7]}):
             with self.assertRaises(store.RuleError, msg=bad):
                 store.update_settings(state, bad)
         self.assertEqual(state["settings"], store.DEFAULT_SETTINGS)
+
+
+class NoticeAndInterruptTest(unittest.TestCase):
+    def test_legacy_warn_seconds_dropped_on_load(self):
+        with tempfile.TemporaryDirectory() as d:
+            store.state_path(d).write_text(json.dumps({"version": 1, "settings": {"warn_seconds": 60}}))
+            settings = store.load(d)["settings"]
+            self.assertNotIn("warn_seconds", settings)
+            self.assertEqual(settings["notice_seconds"], 30)
+
+    def test_running_session_gets_notice_before_enforcement(self):
+        state = store.default_state()
+        s = store.start_session(state, 15, T0)
+        self.assertEqual(s["notice_seconds"], 30)
+        self.assertEqual(store.enforce_at(s), T0 + timedelta(minutes=15, seconds=30))
+        self.assertEqual(store.remaining(s, T0 + timedelta(minutes=15, seconds=10)), -10)  # in the notice
+        self.assertFalse(store.is_due(s, T0 + timedelta(minutes=15, seconds=29)))
+        self.assertTrue(store.is_due(s, T0 + timedelta(minutes=15, seconds=30)))
+
+    def test_prompt_grace_has_no_notice(self):
+        state = store.default_state()
+        c = store.begin_choosing(state, T0)
+        self.assertEqual(store.enforce_at(c), store.ends_at(c))
+
+    def test_sessions_without_notice_field_still_work(self):
+        s = {"status": "running", "ends_at": T0.isoformat(), "started_at": T0.isoformat()}
+        self.assertEqual(store.enforce_at(s), T0)
+
+    def test_started_before(self):
+        s = store.start_session(store.default_state(), 15, T0)
+        self.assertTrue(store.started_before(s, T0 + timedelta(seconds=1)))
+        self.assertFalse(store.started_before(s, T0))
+        self.assertFalse(store.started_before(s, None))
+        self.assertFalse(store.started_before(None, T0))
+
+    def test_interrupt_records_history_without_ending(self):
+        state = store.default_state()
+        store.start_session(state, 15, T0)
+        store.interrupt(state, T0 + timedelta(minutes=3))
+        self.assertIsNone(state["session"])
+        self.assertEqual(state["history"][-1]["status"], "interrupted")
 
 
 if __name__ == "__main__":

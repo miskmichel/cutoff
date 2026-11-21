@@ -119,6 +119,13 @@ def pill(master, w, h, fill=None, outline=None, width=1.0):
     return p.photo(master, alpha=True)
 
 
+def card(master, w, h, radius, fill=None, outline=None, width=1.0):
+    """Transparent image of a rounded rectangle (the notice card)."""
+    p = Painter(w, h)
+    p.round_rect(0, 0, w, h, radius, fill=fill, outline=outline, width=width)
+    return p.photo(master, alpha=True)
+
+
 def dot(master, d, color):
     p = Painter(d, d)
     p.circle(d / 2, d / 2, d / 2 - 0.5, color)

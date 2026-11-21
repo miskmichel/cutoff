@@ -1,9 +1,11 @@
+import ctypes
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from cutoff import enforcer, install, store
 
@@ -21,21 +23,55 @@ class FakeRun:
         return SimpleNamespace(returncode=self.returncode, stdout="", stderr="boom")
 
 
+LONG_AGO = datetime(2000, 1, 1, tzinfo=timezone.utc)
+
+
 class EnforceTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.home = Path(self.tmp.name)
         self.os = enforcer.DryRunOS()
+        # Tests mustn't depend on when this laptop logged on: pretend it was long ago.
+        patcher = mock.patch.object(enforcer, "logon_time", return_value=LONG_AGO)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def running(self, minutes=10, action="lock"):
+        """A running session whose time AND notice are both over."""
         state = store.default_state()
         state["settings"]["end_action"] = action
-        s = store.start_session(state, minutes, store.now() - timedelta(minutes=minutes, seconds=1))
+        back = timedelta(minutes=minutes, seconds=state["settings"]["notice_seconds"] + 1)
+        s = store.start_session(state, minutes, store.now() - back)
         store.save(self.home, state)
         return s
+
+    def test_not_due_during_notice(self):
+        state = store.default_state()
+        store.start_session(state, 10, store.now() - timedelta(minutes=10, seconds=5))  # 5 s into the notice
+        store.save(self.home, state)
+        self.assertEqual(enforcer.enforce_if_due(self.home, self.os), "not-due")
+        self.assertEqual(self.os.actions, [])
+
+    def test_session_from_before_logon_is_interrupted_not_enforced(self):
+        s = self.running(action="shutdown")  # overdue, like a session left running when the laptop was turned off
+        logon = store.now() - timedelta(seconds=30)
+        self.assertEqual(enforcer.enforce_if_due(self.home, self.os, session_id=s["id"], logon=logon), "interrupted")
+        self.assertEqual(self.os.actions, [])
+        state = store.load(self.home)
+        self.assertIsNone(state["session"])
+        self.assertEqual(state["history"][-1]["status"], "interrupted")
+
+    def test_choosing_from_before_logon_is_dropped(self):
+        state = store.default_state()
+        store.begin_choosing(state, store.now() - timedelta(minutes=10))
+        store.save(self.home, state)
+        result = enforcer.enforce_if_due(self.home, self.os, logon=store.now() - timedelta(minutes=1))
+        self.assertEqual(result, "interrupted")
+        self.assertEqual(self.os.actions, [])
+        self.assertEqual(store.load(self.home)["history"], [])
 
     def test_due_session_is_enforced_once(self):
         s = self.running()
@@ -80,6 +116,16 @@ class EnforceTest(unittest.TestCase):
         self.assertIn("DRY-RUN lock", (self.home / "enforce.log").read_text())
 
 
+class LogonTimeTest(unittest.TestCase):
+    def test_real_logon_time_is_after_boot_and_before_now(self):
+        logon = enforcer.logon_time()
+        self.assertIsNotNone(logon)
+        self.assertIsNotNone(logon.tzinfo)
+        boot = datetime.now().astimezone() - timedelta(milliseconds=ctypes.windll.kernel32.GetTickCount64())
+        self.assertLess(logon, store.now())
+        self.assertGreater(logon, boot - timedelta(minutes=1))
+
+
 class TaskTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -106,7 +152,9 @@ class TaskTest(unittest.TestCase):
         self.assertEqual(args[3], enforcer.task_folder(self.home) + "\\End")
         root = ET.fromstring(run.xml[0].split("?>", 1)[1])
         start = root.find("t:Triggers/t:TimeTrigger/t:StartBoundary", NS).text
-        self.assertEqual(start, store.ends_at(s).astimezone().strftime("%Y-%m-%dT%H:%M:%S"))
+        # The task fires after the notice, not at the end of the chosen time.
+        self.assertEqual(start, store.enforce_at(s).astimezone().strftime("%Y-%m-%dT%H:%M:%S"))
+        self.assertEqual(store.enforce_at(s) - store.ends_at(s), timedelta(seconds=30))
         self.assertEqual(root.find("t:Settings/t:DisallowStartIfOnBatteries", NS).text, "false")
         self.assertEqual(root.find("t:Settings/t:StartWhenAvailable", NS).text, "true")
         arguments = root.find("t:Actions/t:Exec/t:Arguments", NS).text

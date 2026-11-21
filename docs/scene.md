@@ -33,5 +33,5 @@ tkinter canvas shapes aren't anti-aliased: curves and circles come out jagged, w
 - **What it does:** full-screen scene without blades; FRAMES small images of the scene under one turbine's box with its blades at successive angles.
 - **How it works:** each frame repaints the whole scene translated into the small box (GDI+ clips), so it matches the background pixel for pixel. Animating = swapping one image item, so the prompt costs a few % CPU, not a full redraw per frame.
 
-### `pill(master, w, h, fill=None, outline=None, width=1.0)`, `dot(master, d, color)`, `sun_mark(master, d)` (cutoff/scene.py)
-- **What it does:** transparent PNG images: a fully rounded button/field shape, a filled circle, and the logo (sun dot in a ring).
+### `pill(master, w, h, fill=None, outline=None, width=1.0)`, `card(master, w, h, radius, ...)`, `dot(master, d, color)`, `sun_mark(master, d)` (cutoff/scene.py)
+- **What it does:** transparent PNG images: a fully rounded button/field shape, a rounded rectangle (the notice card), a filled circle, and the logo (sun dot in a ring).

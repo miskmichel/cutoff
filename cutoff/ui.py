@@ -52,10 +52,10 @@ def family(root, candidates):
     return next((f for f in candidates if f in installed), candidates[-1])
 
 
-def round_window(root, w, h):
-    """Clip a borderless window to a pill shape (window regions can't be anti-aliased)."""
+def round_window(root, w, h, radius):
+    """Clip a borderless window to rounded corners (window regions can't be anti-aliased)."""
     hwnd = int(root.wm_frame(), 16)
-    region = ctypes.windll.gdi32.CreateRoundRectRgn(0, 0, w + 1, h + 1, h, h)
+    region = ctypes.windll.gdi32.CreateRoundRectRgn(0, 0, w + 1, h + 1, 2 * radius, 2 * radius)
     ctypes.windll.user32.SetWindowRgn(hwnd, region, True)
 
 
@@ -84,6 +84,12 @@ class App:
             store.save(self.home, state)
         now = store.now()
         session = state["session"]
+        if store.started_before(session, enforcer.logon_time()):
+            # Turned off / restarted / signed out mid-session: start fresh, no end action.
+            store.interrupt(state, now)
+            store.save(self.home, state)
+            enforcer.log(self.home, f"interrupted {session['id']} (began before this logon)")
+            session = None
         if store.is_due(session, now):
             enforcer.enforce_if_due(self.home, self.os, now)
             return
@@ -104,13 +110,14 @@ class App:
                 self.tray.remove()
 
     def tick(self):
-        left = store.remaining(self.session, store.now())
-        if left <= 0:
+        now = store.now()
+        if store.is_due(self.session, now):  # after the notice for running sessions
             if self.tray:
                 self.tray.remove()
             enforcer.enforce_if_due(self.home, self.os, session_id=self.session["id"])
             self.root.destroy()
             return
+        left = store.remaining(self.session, now)  # negative during the notice
         if self.status:
             self.status(left)
         # Wake just after the displayed second changes (once a second, not 4x): halves idle CPU.
@@ -354,7 +361,7 @@ class App:
         fields = {}
         rows = (("presets_min", "Preset buttons (minutes)", ", ".join(map(str, settings["presets_min"]))),
                 ("max_minutes", "Longest session (minutes)", settings["max_minutes"]),
-                ("warn_seconds", "Warn before the end (seconds)", settings["warn_seconds"]))
+                ("notice_seconds", "Time to save (seconds)", settings["notice_seconds"]))
         for key, text, value in rows:
             y += step
             label(text, y)
@@ -376,7 +383,7 @@ class App:
                 "end_action": self.pending_action,
                 "presets_min": [int(p) for p in fields["presets_min"].get().replace(" ", "").split(",") if p],
                 "max_minutes": int(fields["max_minutes"].get()),
-                "warn_seconds": int(fields["warn_seconds"].get()),
+                "notice_seconds": int(fields["notice_seconds"].get()),
             }
             state = store.load(self.home)
             store.update_settings(state, changes)
@@ -388,10 +395,11 @@ class App:
         self.session = state["session"]
         self.show_prompt()
 
-    # ---- running session: tray icon, then the warning chip -----------------
+    # ---- running session: tray icon, then the "time's up" notice -----------
 
     def show_countdown(self):
-        """Nothing on screen; the tray icon counts down. In the last warn_seconds the chip pops up."""
+        """Nothing on screen while time is left; the tray icon counts down. When the time is up,
+        the notice card pops up and counts the session's notice_seconds down to the end action."""
         r = self.root
         if self.canvas:
             self.clear()
@@ -399,52 +407,63 @@ class App:
             self.canvas = None
         r.attributes("-fullscreen", False)
         r.withdraw()
-        settings = store.load(self.home)["settings"]
         self.tray = tray.Tray()
         size = tray.icon_size()
-        icons, current, chip = {}, [None], [None]
+        icons, current, notice = {}, [None], [None]
+        notice_total = self.session.get("notice_seconds", 0)
 
         def status(left):
-            warn = left <= settings["warn_seconds"]
-            key = (icon_label(left, warn), warn)
+            up = left <= 0
+            shown_left = left + notice_total if up else left  # during the notice: seconds to the end action
+            key = (icon_label(shown_left, up), up)
             if key not in icons:
                 icons[key] = scene.tray_icon(*key, size)
-            self.tray.show(icons[key], tooltip(left, self.session))
+            tip = (f"Cutoff · {action_phrase(self.session['end_action'], soon=True)} in {fmt(shown_left)}"
+                   if up else tooltip(left, self.session))
+            self.tray.show(icons[key], tip)
             if current[0] not in (None, key):  # free the previous icon once it's no longer shown
                 ctypes.windll.user32.DestroyIcon(icons.pop(current[0]))
             current[0] = key
-            if warn:
-                if chip[0] is None:
-                    chip[0] = self.show_chip()
-                chip[0](left)
+            if up:
+                if notice[0] is None:
+                    notice[0] = self.show_notice()
+                notice[0](shown_left)
         self.status = status
 
-    def show_chip(self):
-        """The terracotta warning pill, bottom-right, always on top. Returns its update function."""
+    def show_notice(self):
+        """Centered card on top of everything: "Time's up. Save your work now. Shutting down in 0:30".
+        Can't be closed. Returns its update function."""
         r = self.root
         r.overrideredirect(True)
         r.attributes("-topmost", True)
         W, H = r.winfo_screenwidth(), r.winfo_screenheight()
         k = W / 1366
-        f = tkfont.Font(r, family=family(r, theme.SANS_SEMIBOLD), size=-round(theme.CHIP_FONT * k))
-        verb = action_phrase(self.session["end_action"], soon=True)
-        prefix = "DRY RUN · " if self.os.dry_run else ""
-        longest = f.measure(f"{prefix}{verb} in 00:00")
-        d, pad_l, gap, pad_r = round(theme.CHIP_DOT * k), round(18 * k), round(10 * k), round(24 * k)
-        w, h = int(pad_l + d + gap + longest + pad_r), round(theme.CHIP_H * k)
-        r.geometry(f"{w}x{h}+{W - w - round(16 * k)}+{H - h - round(64 * k)}")
+        w, h, radius = round(theme.NOTICE_W * k), round(theme.NOTICE_H * k), round(theme.NOTICE_RADIUS * k)
+        r.geometry(f"{w}x{h}+{(W - w) // 2}+{(H - h) // 2}")
+        serif, sans, semi = family(r, theme.SERIF), family(r, theme.SANS), family(r, theme.SANS_SEMIBOLD)
+        f_kicker = tkfont.Font(r, family=semi, size=-round(12 * k))
+        f_title = tkfont.Font(r, family=serif, size=-round(38 * k))
+        f_text = tkfont.Font(r, family=sans, size=-round(16 * k))
+        f_count = tkfont.Font(r, family=serif, size=-round(56 * k))
 
-        c = tk.Canvas(r, width=w, height=h, bg=theme.TERRACOTTA, highlightthickness=0, bd=0)
+        c = tk.Canvas(r, width=w, height=h, bg=theme.CREAM, highlightthickness=0, bd=0)
         c.pack(fill="both", expand=True)
-        self.images["chip-dot"] = scene.dot(r, d, theme.ON_TERRACOTTA)
-        c.create_image(pad_l + d / 2, h / 2, image=self.images["chip-dot"])
-        text = c.create_text(pad_l + d + gap, h / 2, anchor="w", font=f, fill=theme.ON_TERRACOTTA)
+        self.images["notice-card"] = scene.card(r, w, h, radius, fill=theme.CREAM, outline=theme.FIELD_BORDER,
+                                                width=max(1.0, 1.5 * k))
+        c.create_image(0, 0, anchor="nw", image=self.images["notice-card"])
+        kicker = " ".join("CUTOFF") + ("   ·   DRY RUN" if self.os.dry_run else "")
+        c.create_text(w / 2, 40 * k, text=kicker, font=f_kicker, fill=theme.TERRACOTTA if self.os.dry_run else theme.MUTED)
+        c.create_text(w / 2, 86 * k, text="Time's up.", font=f_title, fill=theme.INK)
+        verb = action_phrase(self.session["end_action"], soon=True)
+        c.create_text(w / 2, 132 * k, text=f"Save your work now. {verb} in", font=f_text, fill=theme.MUTED)
+        count = c.create_text(w / 2, 186 * k, text="", font=f_count, fill=theme.TERRACOTTA)
         r.deiconify()
         r.update_idletasks()
-        round_window(r, w, h)
+        round_window(r, w, h, radius)
+        r.focus_force()
 
         def update(left):
-            c.itemconfig(text, text=f"{prefix}{verb} in {fmt(left)}")
+            c.itemconfig(count, text=fmt(left))
             r.lift()
         return update
 

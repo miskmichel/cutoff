@@ -14,8 +14,9 @@ DEFAULT_SETTINGS = {
     "end_action": "lock",
     "presets_min": [10, 15, 25],
     "max_minutes": 60,
-    "warn_seconds": 60,
+    "notice_seconds": 30,  # after time is up: seconds to save work before the end action
 }
+LEGACY_SETTINGS = ("warn_seconds",)  # replaced by notice_seconds (2026-11-21); dropped on load
 
 
 class StateError(Exception):
@@ -57,6 +58,8 @@ def load(home):
         state = json.loads(path.read_text(encoding="utf-8"))
         settings = dict(DEFAULT_SETTINGS)
         settings.update(state.get("settings") or {})
+        for key in LEGACY_SETTINGS:
+            settings.pop(key, None)
         state["settings"] = settings
         state.setdefault("session", None)
         state.setdefault("history", [])
@@ -82,7 +85,7 @@ def reset_corrupt(home):
     return default_state()
 
 
-def _session(status, minutes, start, seconds, end_action):
+def _session(status, minutes, start, seconds, end_action, notice_seconds=0):
     return {
         "id": uuid.uuid4().hex,
         "status": status,
@@ -90,6 +93,7 @@ def _session(status, minutes, start, seconds, end_action):
         "started_at": start.isoformat(timespec="seconds"),
         "ends_at": (start + timedelta(seconds=seconds)).isoformat(timespec="seconds"),
         "end_action": end_action,
+        "notice_seconds": notice_seconds,
     }
 
 
@@ -107,27 +111,50 @@ def start_session(state, minutes, at):
         raise RuleError("a session is already running")
     if not isinstance(minutes, int) or not 1 <= minutes <= state["settings"]["max_minutes"]:
         raise RuleError(f"minutes must be 1-{state['settings']['max_minutes']}")
-    state["session"] = _session("running", minutes, at, minutes * 60, state["settings"]["end_action"])
+    settings = state["settings"]
+    state["session"] = _session("running", minutes, at, minutes * 60, settings["end_action"], settings["notice_seconds"])
     return state["session"]
 
 
 def ends_at(session):
+    """When the chosen time is up (the notice starts here for running sessions)."""
     return datetime.fromisoformat(session["ends_at"])
 
 
+def enforce_at(session):
+    """When the end action runs: ends_at plus the session's notice (0 for the prompt's grace deadline)."""
+    return ends_at(session) + timedelta(seconds=session.get("notice_seconds", 0))
+
+
 def remaining(session, at):
+    """Seconds until ends_at; negative during the notice."""
     return (ends_at(session) - at).total_seconds()
 
 
 def is_due(session, at):
-    return bool(session) and session["status"] in ("choosing", "running") and at >= ends_at(session)
+    return bool(session) and session["status"] in ("choosing", "running") and at >= enforce_at(session)
+
+
+def started_before(session, moment):
+    """True if the session began before `moment` (e.g. before the current Windows logon)."""
+    return bool(session) and moment is not None and datetime.fromisoformat(session["started_at"]) < moment
+
+
+def _close(state, at, status):
+    session = state["session"]
+    if session and session["status"] == "running":
+        state["history"].append({**session, "status": status, "ended_at": at.isoformat(timespec="seconds")})
+    state["session"] = None
 
 
 def mark_ended(state, at):
-    session = state["session"]
-    if session and session["status"] == "running":
-        state["history"].append({**session, "status": "ended", "ended_at": at.isoformat(timespec="seconds")})
-    state["session"] = None
+    """The end action ran."""
+    _close(state, at, "ended")
+
+
+def interrupt(state, at):
+    """The laptop was shut down / restarted / signed out mid-session: drop it, no end action."""
+    _close(state, at, "interrupted")
 
 
 def update_settings(state, changes):
@@ -139,8 +166,8 @@ def update_settings(state, changes):
         raise RuleError("end_action must be lock or shutdown")
     if not isinstance(new["max_minutes"], int) or not 1 <= new["max_minutes"] <= 600:
         raise RuleError("max minutes must be 1-600")
-    if not isinstance(new["warn_seconds"], int) or not 0 <= new["warn_seconds"] <= 600:
-        raise RuleError("warning must be 0-600 seconds")
+    if not isinstance(new["notice_seconds"], int) or not 5 <= new["notice_seconds"] <= 300:
+        raise RuleError("time to save must be 5-300 seconds")
     presets = new["presets_min"]
     if not presets or len(presets) > 6 or any(not isinstance(p, int) or not 1 <= p <= new["max_minutes"] for p in presets):
         raise RuleError(f"presets: 1-6 numbers, each 1-{new['max_minutes']}")
