@@ -4,10 +4,13 @@ from xml.sax.saxutils import escape
 
 from . import enforcer
 
+LOGON_DELAY = "PT10S"
+
 
 def launch_triggers():
     uid = escape(enforcer.user_id())
-    return (f"<LogonTrigger><Enabled>true</Enabled><UserId>{uid}</UserId></LogonTrigger>"
+    # Delay: launching the Store-Python alias the instant you log in failed once (2026-11-21 12:44, 0x80074001).
+    return (f"<LogonTrigger><Enabled>true</Enabled><UserId>{uid}</UserId><Delay>{LOGON_DELAY}</Delay></LogonTrigger>"
             f"<SessionStateChangeTrigger><Enabled>true</Enabled><StateChange>SessionUnlock</StateChange>"
             f"<UserId>{uid}</UserId></SessionStateChangeTrigger>")
 

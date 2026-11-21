@@ -10,6 +10,9 @@ End actions and the Task Scheduler glue (§1).
 - **What it does:** appends a timestamped line to `<home>/enforce.log`.
 - **How it works:** the only record of what a background task did; used to verify the End task in dry-run.
 
+### `log_error(home, text)` (cutoff/enforcer.py)
+- **What it does:** appends a timestamped crash report to `<home>/error.log`. Used by `__main__` for `ui`/`enforce` crashes.
+
 ### `perform(home, action, os_)` (cutoff/enforcer.py)
 - **What it does:** logs, then runs `lock` or `shutdown` on the adapter.
 
@@ -34,7 +37,7 @@ End actions and the Task Scheduler glue (§1).
 
 ### `task_xml(triggers, arguments, description) -> str` (cutoff/enforcer.py)
 - **What it does:** Task Scheduler XML for a per-user, interactive, least-privilege task.
-- **How it works:** XML instead of `/SC ONCE` flags: battery start allowed, `StartWhenAvailable` runs missed deadlines after boot/wake, second-precision start, `IgnoreNew` for duplicates, no time limit.
+- **How it works:** XML instead of `/SC ONCE` flags: battery start allowed, `StartWhenAvailable` runs missed deadlines after boot/wake, `RestartOnFailure` retries a failed start every minute up to 3 times (added 2026-11-21 after a failed logon launch), second-precision start, `IgnoreNew` for duplicates, no time limit.
 
 ### `register(home, name, xml, run=subprocess.run)`, `unregister(home, name, run=...)` (cutoff/enforcer.py)
 - **What it does:** `schtasks /Create /XML ... /F` (replace) and `schtasks /Delete ... /F`.

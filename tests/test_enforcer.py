@@ -116,6 +116,26 @@ class EnforceTest(unittest.TestCase):
         self.assertIn("DRY-RUN lock", (self.home / "enforce.log").read_text())
 
 
+class CliCrashTest(unittest.TestCase):
+    def test_enforce_crash_is_recorded_and_fails_closed(self):
+        from cutoff import __main__ as cli
+        with tempfile.TemporaryDirectory() as d:
+            locked = []
+            with mock.patch.object(enforcer, "enforce_if_due", side_effect=RuntimeError("boom")), \
+                 mock.patch.object(enforcer.DryRunOS, "lock", lambda self: locked.append(1)):
+                with self.assertRaises(RuntimeError):
+                    cli.main(["enforce", "--home", d, "--dry-run"])
+            self.assertEqual(locked, [1])
+            self.assertIn("RuntimeError: boom", (Path(d) / "error.log").read_text(encoding="utf-8"))
+
+    def test_ui_start_is_logged_first(self):
+        from cutoff import __main__ as cli
+        import cutoff.ui as ui
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(ui, "run", return_value=0):
+            cli.main(["ui", "--home", d, "--dry-run"])
+            self.assertIn("ui started (pid", (Path(d) / "enforce.log").read_text(encoding="utf-8"))
+
+
 class LogonTimeTest(unittest.TestCase):
     def test_real_logon_time_is_after_boot_and_before_now(self):
         logon = enforcer.logon_time()
@@ -171,6 +191,8 @@ class TaskTest(unittest.TestCase):
         install.install(self.home, dry_run=False, run=run)
         root = ET.fromstring(run.xml[0].split("?>", 1)[1])
         self.assertIsNotNone(root.find("t:Triggers/t:LogonTrigger", NS))
+        self.assertEqual(root.find("t:Triggers/t:LogonTrigger/t:Delay", NS).text, install.LOGON_DELAY)
+        self.assertEqual(root.find("t:Settings/t:RestartOnFailure/t:Count", NS).text, "3")
         self.assertEqual(root.find("t:Triggers/t:SessionStateChangeTrigger/t:StateChange", NS).text, "SessionUnlock")
         self.assertNotIn("--dry-run", root.find("t:Actions/t:Exec/t:Arguments", NS).text)
 

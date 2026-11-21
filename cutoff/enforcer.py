@@ -49,6 +49,14 @@ def log(home, line):
         f.write(f"{store.now().isoformat(timespec='seconds')} {line}\n")
 
 
+def log_error(home, text):
+    """Append a crash report to <home>/error.log. pythonw has no console, so errors would otherwise vanish."""
+    home = Path(home)
+    home.mkdir(parents=True, exist_ok=True)
+    with open(home / "error.log", "a", encoding="utf-8") as f:
+        f.write(f"--- {store.now().isoformat(timespec='seconds')}\n{text.rstrip()}\n")
+
+
 def perform(home, action, os_):
     log(home, f"{'DRY-RUN ' if os_.dry_run else ''}{action}")
     (os_.shutdown if action == "shutdown" else os_.lock)()
@@ -150,6 +158,7 @@ def task_xml(triggers, arguments, description):
     <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
     <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
     <StartWhenAvailable>true</StartWhenAvailable>
+    <RestartOnFailure><Interval>PT1M</Interval><Count>3</Count></RestartOnFailure>
     <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
     <AllowStartOnDemand>true</AllowStartOnDemand>
     <Enabled>true</Enabled>

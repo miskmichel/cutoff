@@ -48,6 +48,8 @@ Work top-down. Each group points to its `docs/` file.
 - [x] Shutdown/restart/sign-out mid-session → session interrupted, next logon asks fresh (was: shut down at boot)
 - [x] Verified in dry-run under pythonw: real tray text counts down and into the notice; notice card screenshot; End task fired exactly at end + 30 s; stale session at boot → "interrupted" via both the task and the UI
 - [ ] Human: confirm all three on real use
+- [x] No prompt at logon (2026-11-21 12:44, launch failed 0x80074001, Python never started): logon delay 10 s, RestartOnFailure ×3, `ui started` log line, crashes to `error.log`; Launch task reinstalled
+- [ ] Human: watch for a missed prompt again; if it happens, check `~/.cutoff/enforce.log` for "ui started" and `~/.cutoff/error.log`
 
 ## 8. Usage screen ("Your usage", inside Cutoff, Cutoff sessions only)
 - [x] Design plates A Garden / B Almanac / C Rhythm with sample data (`design/usage.html`)
