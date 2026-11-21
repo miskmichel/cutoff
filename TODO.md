@@ -61,8 +61,14 @@ Work top-down. Each group points to its `docs/` file.
 - [x] Tray click during a session opens it in a maximized window (time left top right; closes at time's up). Fixed a fatal crash (Tk called inside the click dispatch) and the window opening behind the active app
 - [ ] Human: click the tray icon in a real session (the dry run could only simulate the click)
 
-## 9. Evening routine (hard-coded, no setting)
-- [ ] Spec: blocked 19:00–24:00; sessions capped at 19:00; opening the laptop then → "See you tomorrow" card, then the end action
+## 9. Evening routine (hard-coded, no setting): `docs/store.md`, `docs/ui.md`
+- [x] Spec agreed: blocked 19:00–24:00 (until midnight); sessions capped at 19:00; logon/unlock then → "See you tomorrow" 30 s, then the end action (lock/shutdown setting)
+- [x] Built + tests (boundaries 18:58:59/18:59/19:00/23:59:59/00:00, cap, capped session ends 19:00, evening due after 30 s, End task alone ends it)
+- [ ] On-screen check with a faked clock (capped prompt at 18:52, evening screen at 19:10): needs the human's OK to pop up windows
+
+## 10. Tray icon redesign: `docs/tray.md`
+- [x] Options page `design/tray-icons.html` (A Ring recommended, B Badge, C Glyph, current), rendered with the real GDI+ code at 16/24 px
+- [ ] Human: pick one
 
 ## Later (not started)
 - [ ] Single .exe packaging, if wanted

@@ -115,6 +115,48 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(state["settings"], store.DEFAULT_SETTINGS)
 
 
+class EveningTest(unittest.TestCase):
+    def at(self, hh, mm, ss=0):
+        return T0.replace(hour=hh, minute=mm, second=ss)
+
+    def test_boundaries(self):
+        self.assertFalse(store.is_evening(self.at(18, 58, 59)))
+        self.assertTrue(store.is_evening(self.at(18, 59)))      # under a minute before 19:00 counts
+        self.assertTrue(store.is_evening(self.at(19, 0)))
+        self.assertTrue(store.is_evening(self.at(23, 59, 59)))
+        self.assertFalse(store.is_evening(self.at(0, 0)))
+        self.assertFalse(store.is_evening(self.at(12, 0)))
+
+    def test_cap_until_19(self):
+        state = store.default_state()
+        self.assertEqual(store.max_minutes_now(state, self.at(12, 0)), 60)
+        self.assertEqual(store.max_minutes_now(state, self.at(18, 50)), 10)
+        self.assertEqual(store.max_minutes_now(state, self.at(18, 50, 30)), 9)   # whole minutes only
+        self.assertEqual(store.max_minutes_now(state, self.at(19, 30)), 0)
+
+    def test_session_capped_and_ends_at_19(self):
+        state = store.default_state()
+        with self.assertRaises(store.RuleError) as e:
+            store.start_session(state, 15, self.at(18, 50))
+        self.assertIn("until 19:00 the longest is 10 min", str(e.exception))
+        s = store.start_session(state, 10, self.at(18, 50))
+        self.assertEqual(store.ends_at(s), self.at(19, 0))
+
+    def test_no_sessions_in_the_evening(self):
+        with self.assertRaises(store.RuleError):
+            store.start_session(store.default_state(), 5, self.at(20, 0))
+
+    def test_evening_session_is_due_after_30s_and_not_history(self):
+        state = store.default_state()
+        state["settings"]["end_action"] = "shutdown"
+        s = store.begin_evening(state, self.at(20, 0))
+        self.assertEqual((s["status"], s["end_action"]), ("evening", "shutdown"))
+        self.assertFalse(store.is_due(s, self.at(20, 0, 29)))
+        self.assertTrue(store.is_due(s, self.at(20, 0, 30)))
+        store.mark_ended(state, self.at(20, 0, 30))
+        self.assertEqual(state["history"], [])
+
+
 class NoticeAndInterruptTest(unittest.TestCase):
     def test_legacy_warn_seconds_dropped_on_load(self):
         with tempfile.TemporaryDirectory() as d:

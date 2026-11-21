@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from cutoff import enforcer, install, store
+from tests import pin_daytime
 
 NS = {"t": "http://schemas.microsoft.com/windows/2004/02/mit/task"}
 
@@ -35,6 +36,7 @@ class EnforceTest(unittest.TestCase):
         patcher = mock.patch.object(enforcer, "logon_time", return_value=LONG_AGO)
         patcher.start()
         self.addCleanup(patcher.stop)
+        pin_daytime(self)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -54,6 +56,15 @@ class EnforceTest(unittest.TestCase):
         store.save(self.home, state)
         self.assertEqual(enforcer.enforce_if_due(self.home, self.os), "not-due")
         self.assertEqual(self.os.actions, [])
+
+    def test_evening_screen_killed_still_ends_by_task(self):
+        """The UI showed "See you tomorrow" and was killed: the End task alone must run the end action."""
+        state = store.default_state()
+        state["settings"]["end_action"] = "shutdown"
+        s = store.begin_evening(state, store.now() - timedelta(seconds=store.EVENING_SECONDS + 1))
+        store.save(self.home, state)
+        self.assertEqual(enforcer.enforce_if_due(self.home, self.os, session_id=s["id"]), "enforced")
+        self.assertEqual(self.os.actions, ["shutdown"])
 
     def test_session_from_before_logon_is_interrupted_not_enforced(self):
         s = self.running(action="shutdown")  # overdue, like a session left running when the laptop was turned off
@@ -150,6 +161,7 @@ class TaskTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.home = Path(self.tmp.name)
+        pin_daytime(self)
 
     def tearDown(self):
         self.tmp.cleanup()

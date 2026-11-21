@@ -132,9 +132,11 @@ class App:
         if store.is_due(session, now):
             enforcer.enforce_if_due(self.home, self.os, now)
             return
-        if session and session["status"] == "running":
+        if session and session["status"] in ("running", "evening"):
             self.session = session
-            self.show_countdown()
+            self.show_countdown() if session["status"] == "running" else self.show_evening()
+        elif store.is_evening(now):
+            self.start_evening(state, now)
         else:
             session = store.begin_choosing(state, now)
             enforcer.schedule_end(self.home, session, self.os.dry_run)
@@ -156,6 +158,13 @@ class App:
             enforcer.enforce_if_due(self.home, self.os, session_id=self.session["id"])
             self.root.destroy()
             return
+        if self.session["status"] == "choosing" and store.is_evening(now):
+            # 19:00 arrived while the question (or settings/usage) was open: no more choosing today.
+            try:
+                state = store.load(self.home)
+            except store.StateError:
+                state = store.default_state()
+            self.start_evening(state, now)
         left = store.remaining(self.session, now)  # negative during the notice
         if self.session["status"] == "running" and (
                 self.last_touch is None or (now - self.last_touch).total_seconds() >= store.HEARTBEAT_SECONDS):
@@ -237,6 +246,7 @@ class App:
                 "outline": lambda: scene.pill(r, w, h, outline=theme.MOSS, width=line),
                 "outline-hover": lambda: scene.pill(r, w, h, fill=theme.OUTLINE_HOVER, outline=theme.MOSS, width=line),
                 "field": lambda: scene.pill(r, w, h, fill=theme.FIELD, outline=theme.FIELD_BORDER, width=1.0),
+                "disabled": lambda: scene.pill(r, w, h, fill=theme.TRACK),
             }[kind]()
         return self.images[key]
 
@@ -327,24 +337,54 @@ class App:
         s = c.create_text(W / 2, y, anchor="n", text=SUBTITLE, font=self.f_sub, fill=theme.MUTED, tags="content")
         y = c.bbox(s)[3] + 2.4 * u
 
+        cap = store.max_minutes_now({"settings": settings}, store.now())  # capped so a session ends by 19:00
         labels = [f"{m} min" for m in settings["presets_min"]]
         sizes = [self.button_size(t) for t in labels]
         h = sizes[0][1]
         x = W / 2 - (sum(w for w, _ in sizes) + u * (len(sizes) - 1)) / 2
         for minutes, label, (w, _) in zip(settings["presets_min"], labels, sizes):
-            self.button(x + w / 2, y + h / 2, label, lambda m=minutes: self.begin(m))
+            if minutes <= cap:
+                self.button(x + w / 2, y + h / 2, label, lambda m=minutes: self.begin(m))
+            else:  # would run past 19:00: dimmed, not clickable
+                c.create_image(x + w / 2, y + h / 2, image=self.shape("disabled", w, h), tags="content")
+                c.create_text(x + w / 2, y + h / 2, text=label, font=self.f_button, fill=theme.FAINT, tags="content")
             x += w + u
         y += h + 3.6 * u  # row() takes the row's center line
 
+        limit = f"min · max {cap} · until 19:00" if cap < settings["max_minutes"] else f"min · max {cap}"
         entry, = self.row(y, [
             ("text", "Other"),
             ("field", {"w": 5.5 * u}),
-            ("text", f"min · max {settings['max_minutes']}"),
+            ("text", limit),
             ("button", {"text": "Start", "command": lambda: self.begin_custom(entry.get())}),
         ])
         entry.bind("<Return>", lambda e: self.begin_custom(entry.get()))
         self.error(y + 2.2 * u, error)
         self.grace_line()
+
+    # ---- evening (19:00-24:00, hard-coded): no choice, "See you tomorrow", then the end action ----
+
+    def start_evening(self, state, now):
+        """Replace any choosing session by an evening one (scheduled in Windows like every deadline) and show it."""
+        session = store.begin_evening(state, now)
+        enforcer.schedule_end(self.home, session, self.os.dry_run)  # enforcement first, then commit state
+        store.save(self.home, state)
+        self.session = session
+        self.show_evening()
+
+    def show_evening(self):
+        self.build_stage()
+        self.clear()
+        c, u, W, H = self.canvas, self.u, self.W, self.H
+        y = theme.TOP * u + 2 * u
+        q = c.create_text(W / 2, y, anchor="n", text="It's after 19:00.", font=self.f_q, fill=theme.INK, tags="content")
+        y = c.bbox(q)[3] + 0.8 * u
+        s = c.create_text(W / 2, y, anchor="n", text="No more laptop today. See you tomorrow.", font=self.f_sub,
+                          fill=theme.MUTED, tags="content")
+        y = c.bbox(s)[3] + 3.2 * u
+        count = c.create_text(W / 2, y, anchor="n", text="", font=self.f_title, fill=theme.TERRACOTTA, tags="content")
+        verb = action_phrase(self.session["end_action"], soon=True)
+        self.status = lambda left: c.itemconfig(count, text=f"{verb} in {fmt(left)}")
 
     def begin_custom(self, text):
         try:
@@ -796,7 +836,8 @@ class App:
         c.create_image(0, 0, anchor="nw", image=self.images["notice-card"])
         kicker = " ".join("CUTOFF") + ("   ·   DRY RUN" if self.os.dry_run else "")
         c.create_text(w / 2, 40 * k, text=kicker, font=f_kicker, fill=theme.TERRACOTTA if self.os.dry_run else theme.MUTED)
-        c.create_text(w / 2, 86 * k, text="Time's up.", font=f_title, fill=theme.INK)
+        title = "It's 19:00." if store.is_evening(store.ends_at(self.session)) else "Time's up."  # capped at 19:00
+        c.create_text(w / 2, 86 * k, text=title, font=f_title, fill=theme.INK)
         verb = action_phrase(self.session["end_action"], soon=True)
         c.create_text(w / 2, 132 * k, text=f"Save your work now. {verb} in", font=f_text, fill=theme.MUTED)
         count = c.create_text(w / 2, 186 * k, text="", font=f_count, fill=theme.TERRACOTTA)

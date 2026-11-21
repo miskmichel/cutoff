@@ -36,6 +36,10 @@ State file access and the session rules from §2. Pure functions on a `state` di
 ### `reset_corrupt(home) -> dict` (cutoff/store.py)
 - **What it does:** renames an unreadable state.json to `state.corrupt-<time>.json`, returns defaults. Kept for inspection, never deleted.
 
+### Evening routine: `EVENING_START`, `EVENING_SECONDS`, `evening_start(at)`, `is_evening(at)`, `max_minutes_now(state, at)`, `begin_evening(state, at)` (cutoff/store.py)
+- **What it does:** hard-coded block 19:00–24:00 (the human's routine, 2026-11-21; constants, never a setting). `is_evening` is true from 18:59 (under a minute left can't be a session) until midnight. `max_minutes_now` = the max-minutes setting capped to whole minutes until 19:00 (0 in the evening). `begin_evening` creates an `evening` session ending `at + EVENING_SECONDS` with the settings' end action.
+- **How it works:** `start_session` refuses in the evening and caps at `max_minutes_now` ("until 19:00 the longest is 10 min"), so a session ends by 19:00 and its notice runs 19:00–19:00:30. `evening` sessions are due like choosing ones and never go to history. Tests pin times (`EveningTest`); tests that use the real clock call `tests.pin_daytime`.
+
 ### `begin_choosing(state, at) -> dict` (cutoff/store.py)
 - **What it does:** creates a `choosing` session ending `at + CHOOSE_SECONDS`.
 - **How it works:** raises `RuleError` if a session is running. Replaces an older choosing session. The grace deadline is what makes killing the prompt pointless.

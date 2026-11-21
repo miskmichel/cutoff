@@ -3,6 +3,7 @@ import unittest
 from datetime import date, datetime, timedelta, timezone
 
 from cutoff import store, usage
+from tests import pin_daytime
 
 BRT = timezone(timedelta(hours=-3))
 TODAY = date(2026, 11, 21)  # a Saturday
@@ -89,6 +90,8 @@ class SummaryTest(unittest.TestCase):
 
 
 class HeartbeatTest(unittest.TestCase):
+    def setUp(self):
+        pin_daytime(self)
     def test_touch_records_last_seen_and_interrupt_keeps_it(self):
         with tempfile.TemporaryDirectory() as home:
             state = store.default_state()

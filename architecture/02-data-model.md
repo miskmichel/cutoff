@@ -16,7 +16,7 @@ Settings can't change while a session is `running`. Missing keys on load are fil
 | field | type | meaning |
 |---|---|---|
 | `id` | str (uuid hex) | identifies the session; the End task carries it so a stale task does nothing. |
-| `status` | `"choosing"` \| `"running"` | `choosing` = prompt is open, grace deadline; `running` = a limit was picked. |
+| `status` | `"choosing"` \| `"running"` \| `"evening"` | `choosing` = prompt is open, grace deadline; `running` = a limit was picked; `evening` = 19:00–24:00 "See you tomorrow" (30 s, then the end action; never history). |
 | `minutes` | int | chosen limit (0 while choosing). |
 | `started_at` | ISO-8601 with offset | when the prompt opened / Start was pressed. Compared with the Windows logon time. |
 | `ends_at` | ISO-8601 with offset | when the chosen time is up (or the prompt's grace deadline). |
