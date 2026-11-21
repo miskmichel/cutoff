@@ -68,9 +68,9 @@ class Painter:
     def translate(self, dx, dy):
         _check(_lib().GdipTranslateWorldTransform(self.gfx, F(dx), F(dy), 0))
 
-    def _brush(self, color):
+    def _brush(self, color, alpha=255):
         brush = c_void_p()
-        _check(_lib().GdipCreateSolidFill(argb(color), byref(brush)))
+        _check(_lib().GdipCreateSolidFill(argb(color, alpha), byref(brush)))
         return brush
 
     def _pen(self, color, width):
@@ -101,8 +101,8 @@ class Painter:
         _check(g.GdipDrawLine(self.gfx, pen, F(x1), F(y1), F(x2), F(y2)))
         g.GdipDeletePen(pen)
 
-    def round_rect(self, x, y, w, h, r, fill=None, outline=None, width=0):
-        """Rounded rectangle; an outline is drawn inside the bounds."""
+    def round_rect(self, x, y, w, h, r, fill=None, outline=None, width=0, alpha=255):
+        """Rounded rectangle; an outline is drawn inside the bounds. `alpha` applies to the fill."""
         g = _lib()
         if outline:
             x, y, w, h, r = x + width / 2, y + width / 2, w - width, h - width, r - width / 2
@@ -113,7 +113,7 @@ class Painter:
             _check(g.GdipAddPathArc(path, F(ax), F(ay), F(d), F(d), F(start), F(90)))
         _check(g.GdipClosePathFigure(path))
         if fill:
-            brush = self._brush(fill)
+            brush = self._brush(fill, alpha)
             _check(g.GdipFillPath(self.gfx, brush, path))
             g.GdipDeleteBrush(brush)
         if outline:

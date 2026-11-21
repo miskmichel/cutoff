@@ -39,10 +39,31 @@ class TrayTest(unittest.TestCase):
         self.assertEqual(ctypes.sizeof(tray.NOTIFYICONDATAW), 976 if ctypes.sizeof(ctypes.c_void_p) == 8 else 956)
 
     def test_icon_renders(self):
-        for label, warn in (("14", False), ("1h", False), ("43", True), ("5", False)):
-            h = scene.tray_icon(label, warn, 24)
+        for label, notice, dark in (("14", False, True), ("1h", False, False), ("43", True, True), ("5", False, False)):
+            h = scene.tray_icon(label, notice, 24, 0.5, dark)
             self.assertTrue(h)
             ctypes.windll.user32.DestroyIcon(h)
+
+    def test_glyph_ink_follows_taskbar_and_bar_shows_time_left(self):
+        def px(data, s, x, y):
+            i = (y * s + x) * 4
+            return data[i + 2], data[i + 1], data[i], data[i + 3]   # r, g, b, a
+        s = 16
+        dark = scene.tray_painter("5", False, s, 0.25, True).pixels()
+        light = scene.tray_painter("5", False, s, 0.25, False).pixels()
+        digit = [(x, y) for y in range(2, 11) for x in range(4, 12)]
+        bright = max(sum(px(dark, s, x, y)[:3]) * px(dark, s, x, y)[3] for x, y in digit)
+        darkest = min(sum(px(light, s, x, y)[:3]) for x, y in digit if px(light, s, x, y)[3] > 200)
+        self.assertGreater(bright, 600 * 200)    # white digit on the dark taskbar
+        self.assertLess(darkest, 200)            # near-black digit on the light taskbar
+        bar_y = s - 2
+        self.assertEqual(px(dark, s, 2, bar_y)[:3], (0xf2, 0xb5, 0x44))        # yellow at the start of the bar
+        self.assertLess(px(dark, s, 13, bar_y)[3], 120)                        # faint track past 25%
+        notice = scene.tray_painter("25", True, s, 1.0, True).pixels()
+        self.assertEqual(px(notice, s, 7, bar_y)[:3], (0xd7, 0x65, 0x3f))     # terracotta in the notice
+
+    def test_taskbar_theme_is_readable(self):
+        self.assertIn(tray.taskbar_is_dark(), (True, False))
 
     def test_recovers_after_windows_rejects_an_update(self):
         """Regression: one failed update used to freeze the icon for the rest of the session."""

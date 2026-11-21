@@ -20,9 +20,12 @@ Why the tray: Windows 11 has no way to put text in the taskbar itself (deskbands
 ### `icon_label(left, warn) -> str` / `tooltip(left, session) -> str` (cutoff/ui.py)
 - **What it does:** icon text: seconds during the notice (while <100 s), else minutes rounded up, `"1h"`… from 100 minutes. Hover text: `Cutoff · 14:30 left · locks at 15:56` ("shuts down at" for shutdown); during the notice `App.show_countdown` uses `Cutoff · Locking in 0:25` instead.
 
-### `tray_icon(label, warn, size) -> HICON` (cutoff/scene.py)
-- **What it does:** a sun-yellow (notice: terracotta) disc with the label in bold Segoe UI, drawn with GDI+ and converted with `GdipCreateHICONFromBitmap` (keeps alpha).
-- **How it works:** text size by label length (1 char 0.74, 2 chars 0.6, 3 chars 0.44 of the icon), checked at 6× zoom on the real tray. `App.show_countdown` caches one icon per label and destroys the previous one once replaced.
+### `tray_painter(label, notice, size, fraction, dark)` / `tray_icon(...) -> HICON` (cutoff/scene.py)
+- **What it does:** plate C · Glyph of `design/tray-icons.html` (picked 2026-11-21, replacing the yellow disc the human found unprofessional): the number in bold Segoe UI in the taskbar's own ink (`TRAY_INK_DARK` white / `TRAY_INK_LIGHT` near-black), a thin rounded bar underneath: faint ink track, sun-yellow fill = `fraction` of the time left. During the notice the number and bar are terracotta. `tray_icon` converts with `GdipCreateHICONFromBitmap` (keeps alpha).
+- **How it works:** text size by label length (1 char 0.74, 2 chars 0.58, 3 chars 0.44) in a box wider than the icon so "25" isn't clipped at 16 px (it was, in the first plate). `App.show_countdown` keys icons by (label, notice, bar length in whole pixels, theme), so a new icon is made only when one of those changes, and destroys the previous one.
+
+### `taskbar_is_dark() -> bool` (cutoff/tray.py)
+- **What it does:** reads `HKCU\...\Themes\Personalize\SystemUsesLightTheme` (0 = dark, the default; dark if unreadable). Checked every tick, so switching Windows' theme recolours the icon within a second.
 
 ## Measured 2026-11-20 (1366×768, 100%)
 - CPU with only the tray icon: 0.3% of one core.

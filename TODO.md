@@ -64,11 +64,13 @@ Work top-down. Each group points to its `docs/` file.
 ## 9. Evening routine (hard-coded, no setting): `docs/store.md`, `docs/ui.md`
 - [x] Spec agreed: blocked 19:00–24:00 (until midnight); sessions capped at 19:00; logon/unlock then → "See you tomorrow" 30 s, then the end action (lock/shutdown setting)
 - [x] Built + tests (boundaries 18:58:59/18:59/19:00/23:59:59/00:00, cap, capped session ends 19:00, evening due after 30 s, End task alone ends it)
-- [ ] On-screen check with a faked clock (capped prompt at 18:52, evening screen at 19:10): needs the human's OK to pop up windows
+- [x] On-screen check with a faked clock: 18:52 → "max 7 · until 19:00", presets dimmed; 19:10 → "It's after 19:00 … See you tomorrow", "Locking in 0:28"
+- [ ] Human: tonight, confirm the real 19:00 card and the evening screen
 
 ## 10. Tray icon redesign: `docs/tray.md`
 - [x] Options page `design/tray-icons.html` (A Ring recommended, B Badge, C Glyph, current), rendered with the real GDI+ code at 16/24 px
-- [ ] Human: pick one
+- [x] Human picked C · Glyph; built (number in taskbar ink + time-left bar, follows the dark/light theme); real pixels checked at 6× zoom
+- [ ] Human: look at it in the real tray (next session)
 
 ## Later (not started)
 - [ ] Single .exe packaging, if wanted

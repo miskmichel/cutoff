@@ -157,14 +157,25 @@ def dot(master, d, color):
     return p.photo(master, alpha=True)
 
 
-def tray_icon(label, warn, size):
-    """Windows icon handle: a sun-yellow (or, in the warning, terracotta) disc with `label` on it."""
+def tray_painter(label, notice, size, fraction, dark):
+    """The tray icon (plate C · Glyph of design/tray-icons.html): the number in the taskbar's own ink,
+    a thin bar underneath filled by `fraction` (time left of the total). Terracotta during the notice."""
     p = Painter(size, size)
-    p.circle(size / 2, size / 2, size / 2 - 0.25, theme.TERRACOTTA if warn else theme.SUN)
-    px = size * (0.74 if len(label) <= 1 else 0.6 if len(label) == 2 else 0.44)
-    p.text(0, 0, size, size + size * 0.06, label, theme.ON_TERRACOTTA if warn else theme.INK,
+    ink = theme.TRAY_INK_DARK if dark else theme.TRAY_INK_LIGHT
+    px = size * (0.74 if len(label) <= 1 else 0.58 if len(label) == 2 else 0.44)
+    p.text(-size * 0.15, -size * 0.1, size * 1.3, size, label, theme.TERRACOTTA if notice else ink,
            theme.TRAY_FONT, px, bold=True)
-    return p.hicon()
+    bh = max(1.6, size * 0.12)
+    y = size - bh - 0.5
+    p.round_rect(1, y, size - 2, bh, bh / 2, fill=ink, alpha=70)
+    p.round_rect(1, y, max(bh, (size - 2) * min(1.0, max(0.0, fraction))), bh, bh / 2,
+                 fill=theme.TERRACOTTA if notice else theme.SUN)
+    return p
+
+
+def tray_icon(label, notice, size, fraction, dark):
+    """Windows icon handle for `tray_painter` (caller destroys it)."""
+    return tray_painter(label, notice, size, fraction, dark).hicon()
 
 
 def sun_mark(master, d):

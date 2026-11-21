@@ -794,9 +794,11 @@ class App:
         def status(left):
             up = left <= 0
             shown_left = left + notice_total if up else left  # during the notice: seconds to the end action
-            key = (icon_label(shown_left, up), up)
-            if key not in icons:
-                icons[key] = scene.tray_icon(*key, size)
+            total = notice_total if up else self.session["minutes"] * 60
+            bar = round(max(0.0, shown_left) / max(1, total) * (size - 2))  # bar length in whole pixels
+            key = (icon_label(shown_left, up), up, bar, tray.taskbar_is_dark())
+            if key not in icons:  # a new icon only when the number, the bar's pixel length or the theme changes
+                icons[key] = scene.tray_icon(key[0], up, size, bar / (size - 2), key[3])
             tip = (f"Cutoff · {action_phrase(self.session['end_action'], soon=True)} in {fmt(shown_left)}"
                    if up else tooltip(left, self.session))
             self.tray.show(icons[key], tip)

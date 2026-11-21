@@ -43,8 +43,10 @@ MARK_SIZE = 1.0
 MARGIN = 3.4               # top bar inset
 TOP = 11.0                 # question top
 
-# tray icon digits (GDI+ needs one exact family name)
+# tray icon (plate C · Glyph): digits in the taskbar's own ink (GDI+ needs one exact family name)
 TRAY_FONT = "Segoe UI"
+TRAY_INK_DARK = "#ffffff"   # on a dark taskbar
+TRAY_INK_LIGHT = "#1b1b1b"  # on a light taskbar
 
 # "time's up" notice card, in px for a 1366-wide screen (scaled with screen width)
 NOTICE_W = 480

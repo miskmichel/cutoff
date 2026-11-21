@@ -45,6 +45,17 @@ class WNDCLASSW(ctypes.Structure):
                 ("lpszMenuName", wintypes.LPCWSTR), ("lpszClassName", wintypes.LPCWSTR)]
 
 
+def taskbar_is_dark():
+    """True if the taskbar uses the dark theme (Windows' "SystemUsesLightTheme" = 0, the default)."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as key:
+            return winreg.QueryValueEx(key, "SystemUsesLightTheme")[0] == 0
+    except OSError:
+        return True
+
+
 def icon_size():
     """Small-icon size in physical pixels (the process is DPI-aware, so this is already scaled)."""
     return ctypes.windll.user32.GetSystemMetrics(SM_CXSMICON) or 16
