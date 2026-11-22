@@ -8,9 +8,11 @@ from pathlib import Path
 
 VERSION = 1
 CHOOSE_SECONDS = 120  # time allowed on the limit prompt before it locks anyway
-# Evening routine, hard-coded at the human's request (2026-11-21); changed only when they ask, never a setting.
-EVENING_START = (19, 0)   # from 19:00 to midnight the laptop can't be used
-EVENING_SECONDS = 30      # the "See you tomorrow" screen before the end action
+# Daily routine, hard-coded at the human's request; changed only when they ask, never a setting.
+# Open 12:00-19:00; blocked 19:00 to 12:00 (noon) the next day (2026-11-22; was 19:00-24:00 on 2026-11-21).
+OPEN_FROM = (12, 0)
+OPEN_UNTIL = (19, 0)
+BLOCKED_SECONDS = 30      # the "See you tomorrow" / "opens at 12:00" screen before the end action
 END_ACTIONS = ("lock", "shutdown")
 
 DEFAULT_SETTINGS = {
@@ -100,28 +102,37 @@ def _session(status, minutes, start, seconds, end_action, notice_seconds=0):
     }
 
 
-def evening_start(at):
+def _today_at(at, hm):
+    return at.replace(hour=hm[0], minute=hm[1], second=0, microsecond=0)
+
+
+def open_from(at):
+    """Today's 12:00 (in `at`'s timezone)."""
+    return _today_at(at, OPEN_FROM)
+
+
+def open_until(at):
     """Today's 19:00 (in `at`'s timezone)."""
-    return at.replace(hour=EVENING_START[0], minute=EVENING_START[1], second=0, microsecond=0)
+    return _today_at(at, OPEN_UNTIL)
 
 
-def is_evening(at):
-    """True from one minute before 19:00 until midnight: no new session can start then."""
-    return at >= evening_start(at) - timedelta(minutes=1)
+def is_blocked(at):
+    """True outside 12:00-19:00, and from one minute before 19:00 (under a minute can't be a session)."""
+    return at < open_from(at) or at >= open_until(at) - timedelta(minutes=1)
 
 
 def max_minutes_now(state, at):
-    """Longest session allowed if started at `at`: the setting, capped so it ends by 19:00 (0 in the evening)."""
-    if is_evening(at):
+    """Longest session allowed if started at `at`: the setting, capped so it ends by 19:00 (0 when blocked)."""
+    if is_blocked(at):
         return 0
-    return min(state["settings"]["max_minutes"], int((evening_start(at) - at).total_seconds() // 60))
+    return min(state["settings"]["max_minutes"], int((open_until(at) - at).total_seconds() // 60))
 
 
-def begin_evening(state, at):
-    """Evening (19:00-24:00): no choice, just EVENING_SECONDS of "See you tomorrow", then the end action."""
+def begin_blocked(state, at):
+    """Blocked hours: no choice, just BLOCKED_SECONDS of the calm screen, then the end action."""
     if state["session"] and state["session"]["status"] == "running":
         raise RuleError("a session is already running")
-    state["session"] = _session("evening", 0, at, EVENING_SECONDS, state["settings"]["end_action"])
+    state["session"] = _session("blocked", 0, at, BLOCKED_SECONDS, state["settings"]["end_action"])
     return state["session"]
 
 
@@ -137,8 +148,8 @@ def start_session(state, minutes, at):
     session = state["session"]
     if session and session["status"] == "running":
         raise RuleError("a session is already running")
-    if is_evening(at):
-        raise RuleError("it's after 19:00: no more sessions today")
+    if is_blocked(at):
+        raise RuleError("the laptop is blocked now: open 12:00-19:00")
     cap = max_minutes_now(state, at)
     if not isinstance(minutes, int) or not 1 <= minutes <= cap:
         if cap < state["settings"]["max_minutes"]:
@@ -165,7 +176,8 @@ def remaining(session, at):
 
 
 def is_due(session, at):
-    return bool(session) and session["status"] in ("choosing", "running", "evening") and at >= enforce_at(session)
+    # "evening" = the blocked status's name on 2026-11-21, kept so an old state file still enforces
+    return bool(session) and session["status"] in ("choosing", "running", "blocked", "evening") and at >= enforce_at(session)
 
 
 def started_before(session, moment):

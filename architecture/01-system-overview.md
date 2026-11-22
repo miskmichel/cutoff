@@ -10,7 +10,7 @@ Make the break limit a decision made in advance, not in the moment.
 4. When the chosen time is up, a **notice card** pops up centered, on top of everything, and can't be closed: "Time's up. Save your work now. Shutting down in 0:30" (`notice_seconds`, default 30). The tray icon turns orange and counts the same seconds.
 5. At the end of the notice the end action runs. After unlock, the prompt appears again: a new session needs a new decision.
 6. Settings (end action lock/shutdown, presets, max, time to save) and "Your usage" (heatmap of days, hours, day detail) are reachable only from the prompt, i.e. never during a running session; the prompt's grace countdown keeps running there.
-7. Evening routine (hard-coded): from 19:00 to midnight there are no sessions. Before 19:00 choices are capped to end by 19:00 (the card then says "It's 19:00."); logging in or unlocking in the evening shows "It's after 19:00. See you tomorrow." for 30 s, then the end action.
+7. Daily routine (hard-coded): the laptop is open 12:00–19:00 only; blocked 19:00 to 12:00 noon the next day. Before 19:00 choices are capped to end by 19:00 (the card then says "It's 19:00."); logging in or unlocking while blocked shows a calm screen ("It's after 19:00 … See you tomorrow at 12:00" or "It's before 12:00 … opens at 12:00") for 30 s, then the end action. The usage page shows the routine as a 24-hour strip.
 8. Shutting down, restarting or signing out mid-session ends that session with no end action; the next logon asks fresh. Lock/unlock and sleep don't end it.
 
 ## Components

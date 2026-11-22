@@ -115,17 +115,25 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(state["settings"], store.DEFAULT_SETTINGS)
 
 
-class EveningTest(unittest.TestCase):
+class RoutineTest(unittest.TestCase):
+    """Open 12:00-19:00; blocked 19:00 to 12:00 (noon) the next day."""
     def at(self, hh, mm, ss=0):
         return T0.replace(hour=hh, minute=mm, second=ss)
 
     def test_boundaries(self):
-        self.assertFalse(store.is_evening(self.at(18, 58, 59)))
-        self.assertTrue(store.is_evening(self.at(18, 59)))      # under a minute before 19:00 counts
-        self.assertTrue(store.is_evening(self.at(19, 0)))
-        self.assertTrue(store.is_evening(self.at(23, 59, 59)))
-        self.assertFalse(store.is_evening(self.at(0, 0)))
-        self.assertFalse(store.is_evening(self.at(12, 0)))
+        self.assertTrue(store.is_blocked(self.at(0, 0)))           # night
+        self.assertTrue(store.is_blocked(self.at(9, 0)))           # morning
+        self.assertTrue(store.is_blocked(self.at(11, 59, 59)))
+        self.assertFalse(store.is_blocked(self.at(12, 0)))         # opens at noon
+        self.assertFalse(store.is_blocked(self.at(18, 58, 59)))
+        self.assertTrue(store.is_blocked(self.at(18, 59)))         # under a minute before 19:00 counts
+        self.assertTrue(store.is_blocked(self.at(19, 0)))
+        self.assertTrue(store.is_blocked(self.at(23, 59, 59)))
+
+    def test_no_sessions_in_the_morning(self):
+        with self.assertRaises(store.RuleError):
+            store.start_session(store.default_state(), 5, self.at(9, 0))
+        self.assertEqual(store.max_minutes_now(store.default_state(), self.at(11, 30)), 0)
 
     def test_cap_until_19(self):
         state = store.default_state()
@@ -146,11 +154,15 @@ class EveningTest(unittest.TestCase):
         with self.assertRaises(store.RuleError):
             store.start_session(store.default_state(), 5, self.at(20, 0))
 
-    def test_evening_session_is_due_after_30s_and_not_history(self):
+    def test_legacy_evening_status_still_enforces(self):
+        s = {"status": "evening", "ends_at": self.at(20, 0).isoformat(), "started_at": self.at(20, 0).isoformat()}
+        self.assertTrue(store.is_due(s, self.at(20, 0, 1)))
+
+    def test_blocked_session_is_due_after_30s_and_not_history(self):
         state = store.default_state()
         state["settings"]["end_action"] = "shutdown"
-        s = store.begin_evening(state, self.at(20, 0))
-        self.assertEqual((s["status"], s["end_action"]), ("evening", "shutdown"))
+        s = store.begin_blocked(state, self.at(20, 0))
+        self.assertEqual((s["status"], s["end_action"]), ("blocked", "shutdown"))
         self.assertFalse(store.is_due(s, self.at(20, 0, 29)))
         self.assertTrue(store.is_due(s, self.at(20, 0, 30)))
         store.mark_ended(state, self.at(20, 0, 30))

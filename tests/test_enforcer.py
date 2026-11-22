@@ -57,11 +57,11 @@ class EnforceTest(unittest.TestCase):
         self.assertEqual(enforcer.enforce_if_due(self.home, self.os), "not-due")
         self.assertEqual(self.os.actions, [])
 
-    def test_evening_screen_killed_still_ends_by_task(self):
-        """The UI showed "See you tomorrow" and was killed: the End task alone must run the end action."""
+    def test_blocked_screen_killed_still_ends_by_task(self):
+        """The UI showed the blocked screen and was killed: the End task alone must run the end action."""
         state = store.default_state()
         state["settings"]["end_action"] = "shutdown"
-        s = store.begin_evening(state, store.now() - timedelta(seconds=store.EVENING_SECONDS + 1))
+        s = store.begin_blocked(state, store.now() - timedelta(seconds=store.BLOCKED_SECONDS + 1))
         store.save(self.home, state)
         self.assertEqual(enforcer.enforce_if_due(self.home, self.os, session_id=s["id"]), "enforced")
         self.assertEqual(self.os.actions, ["shutdown"])

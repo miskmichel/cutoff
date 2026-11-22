@@ -49,8 +49,8 @@ Sunrise look (design/solarpunk.html, plate G1): full-screen stage for the limit 
 
 - Before 19:00 the prompt caps choices (`store.max_minutes_now`): presets longer than the cap are dimmed pills (`shape("disabled")`), not clickable; the Other line reads "min · max 10 · until 19:00".
 
-#### `App.start_evening(state, now)` / `App.show_evening()`
-- 19:00–24:00 instead of the prompt (at launch, or when 19:00 arrives while the prompt/settings/usage is open: `tick` converts a choosing session). Schedules the End task first, then saves the `evening` session; the stage shows "It's after 19:00." / "No more laptop today. See you tomorrow." and a terracotta "Shutting down in 0:28". No links, no buttons. The notice card's title is "It's 19:00." when the session's end was capped at 19:00.
+#### `App.start_blocked(state, now)` / `App.show_blocked()`
+- Blocked hours (19:00–12:00) instead of the prompt (at launch, or when 19:00 arrives while the prompt/settings/usage is open: `tick` converts a choosing session). Schedules the End task first, then saves the `blocked` session; the stage shows, in the morning, "It's before 12:00." / "The laptop opens at 12:00. See you then.", in the evening "It's after 19:00." / "No more laptop today. See you tomorrow at 12:00.", and a terracotta "Shutting down in 0:28". No links, no buttons. The notice card's title is "It's 19:00." when the session's end was capped at 19:00.
 
 #### `App.begin(minutes)` / `App.begin_custom(text)`
 - `start_session`, then `schedule_end`, then save. Errors re-show the prompt with the message; nothing is saved (the grace task stays).

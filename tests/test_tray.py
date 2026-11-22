@@ -137,7 +137,7 @@ class TrayTest(unittest.TestCase):
             from datetime import timedelta
             from cutoff import enforcer, store, tray, ui
             home = tempfile.mkdtemp()
-            store.is_evening = lambda at: False   # any hour: this test is about the click, not the evening rule
+            store.is_blocked = lambda at: False   # any hour: this test is about the click, not the routine
             store.max_minutes_now = lambda state, at: 60
             state = store.default_state()
             store.start_session(state, 5, store.now())

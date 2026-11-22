@@ -42,7 +42,7 @@ Agree on the observable outcome before code. Behaviour words mean what the human
 - When time is up, a fixed notice (time to save) runs, then the lock/shutdown happens. No snooze, no extend, no cancel from inside a running session.
 - Closing, killing or crashing the app must not cancel the enforcement. Enforcement lives outside the UI process (§1, §2).
 - A shutdown, restart or sign-out ends the session with no end action; the next logon asks again. Lock/unlock and sleep keep it running (expired during sleep → end action on wake).
-- Evening routine (hard-coded, not a setting; changed only when the human asks): 19:00–24:00 no sessions. Sessions are capped to end by 19:00; logon/unlock then → 30 s "See you tomorrow", then the end action.
+- Daily routine (hard-coded, not a setting; changed only when the human asks): open 12:00–19:00 only; blocked 19:00 to 12:00 next day. Sessions are capped to end by 19:00; logon/unlock while blocked → 30 s calm screen, then the end action.
 - Local only: no network, no accounts, no data leaves the laptop.
 - One data model (§2), one source of truth on disk; UI and enforcer both read it, never keep separate state.
 
@@ -63,7 +63,7 @@ Subagents only when the human explicitly asks; default is coding on the main thr
 - Once a multi-step process is agreed, run it to the deliverable; stop only for a real decision of mine (pick, price, scope). Spec-before-code still holds.
 - Asked for design options: several working options on one plain HTML page, with a recommendation.
 - Product taste: solarpunk, clean, good vibes; must look polished and professional. Noisy generated art (random pixels/blocks) reads as amateur; use few, deliberate, smooth shapes or real art.
-- My words: none recorded yet; add here (or `docs/working-with-me.md` if long) as misunderstandings happen.
+- My words: "12 am" = 12:00 noon (midday), not midnight. Add more here (or `docs/working-with-me.md`) as misunderstandings happen.
 
 ## Size cap
 Hard cap 8,000 characters. Run `wc -c CLAUDE.md` before committing a change to it; if over, cut before committing. Adding a rule usually means removing or tightening another. Rules only: no examples, history or narrative here; evidence goes in the changelog or docs.

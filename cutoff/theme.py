@@ -26,6 +26,7 @@ FAINT = "#9aa59c"
 TRACK = "#ebe5d5"
 NIGHT = "#f1ecdf"
 PLANNED = "#93b88c"        # outline of the planned time behind a break
+BLOCKED = "#e2dbca"        # blocked hours on the routine strip
 HEAT = ("#ebe5d5", "#d9e5cf", "#b5cfa9", "#80aa86", "#4f7f62", "#2f5d50")  # day totals, level 0-5
 
 # font families, first installed one wins

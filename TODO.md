@@ -67,6 +67,11 @@ Work top-down. Each group points to its `docs/` file.
 - [x] On-screen check with a faked clock: 18:52 → "max 7 · until 19:00", presets dimmed; 19:10 → "It's after 19:00 … See you tomorrow", "Locking in 0:28"
 - [ ] Human: tonight, confirm the real 19:00 card and the evening screen
 
+## 9b. Routine extended + shown on the usage page: `docs/store.md`, `docs/usage.md`
+- [x] Blocked 19:00 → 12:00 noon next day (open 12:00–19:00 only); "evening" renamed "blocked" (legacy status still enforced); morning/evening screen texts
+- [x] "Your routine" section below the usage page (scrolls): 24 h strip, today's breaks, now marker, open/blocked status
+- [ ] On-screen check: morning screen (faked 09:00) and the routine section scrolled into view (needs the human's OK)
+
 ## 10. Tray icon redesign: `docs/tray.md`
 - [x] Options page `design/tray-icons.html` (A Ring recommended, B Badge, C Glyph, current), rendered with the real GDI+ code at 16/24 px
 - [x] Human picked C · Glyph; built (number in taskbar ink + time-left bar, follows the dark/light theme); real pixels checked at 6× zoom

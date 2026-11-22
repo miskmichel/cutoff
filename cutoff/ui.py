@@ -10,6 +10,7 @@ from . import enforcer, scene, store, theme, tray, usage
 
 MIN_TICK_MS = 50
 CLICK_POLL_MS = 150   # how often a tray click flag is picked up
+USAGE_PAGE_H = 990    # usage page height in its 1366x768 design coordinates (taller than the screen: it scrolls)
 ERROR_ALREADY_EXISTS = 183
 QUESTION = "How long will you use this laptop?"
 SUBTITLE = "Decide now, while you're fresh. At zero, it locks."
@@ -132,11 +133,11 @@ class App:
         if store.is_due(session, now):
             enforcer.enforce_if_due(self.home, self.os, now)
             return
-        if session and session["status"] in ("running", "evening"):
+        if session and session["status"] in ("running", "blocked", "evening"):
             self.session = session
-            self.show_countdown() if session["status"] == "running" else self.show_evening()
-        elif store.is_evening(now):
-            self.start_evening(state, now)
+            self.show_countdown() if session["status"] == "running" else self.show_blocked()
+        elif store.is_blocked(now):
+            self.start_blocked(state, now)
         else:
             session = store.begin_choosing(state, now)
             enforcer.schedule_end(self.home, session, self.os.dry_run)
@@ -158,13 +159,13 @@ class App:
             enforcer.enforce_if_due(self.home, self.os, session_id=self.session["id"])
             self.root.destroy()
             return
-        if self.session["status"] == "choosing" and store.is_evening(now):
+        if self.session["status"] == "choosing" and store.is_blocked(now):
             # 19:00 arrived while the question (or settings/usage) was open: no more choosing today.
             try:
                 state = store.load(self.home)
             except store.StateError:
                 state = store.default_state()
-            self.start_evening(state, now)
+            self.start_blocked(state, now)
         left = store.remaining(self.session, now)  # negative during the notice
         if self.session["status"] == "running" and (
                 self.last_touch is None or (now - self.last_touch).total_seconds() >= store.HEARTBEAT_SECONDS):
@@ -232,7 +233,9 @@ class App:
             w.destroy()
         self.widgets = []
         self.canvas.delete("content")
-        self.canvas.config(cursor="")
+        self.canvas.config(cursor="", scrollregion=(0, 0, self.W, self.H))  # undo the usage page's scrolling
+        self.canvas.yview_moveto(0)
+        self.canvas.unbind("<MouseWheel>")
         self.spin_paused = False  # show_usage pauses it again
 
     def shape(self, kind, w, h):
@@ -362,25 +365,27 @@ class App:
         self.error(y + 2.2 * u, error)
         self.grace_line()
 
-    # ---- evening (19:00-24:00, hard-coded): no choice, "See you tomorrow", then the end action ----
+    # ---- blocked hours (19:00-12:00, hard-coded): no choice, a calm screen, then the end action ----
 
-    def start_evening(self, state, now):
-        """Replace any choosing session by an evening one (scheduled in Windows like every deadline) and show it."""
-        session = store.begin_evening(state, now)
+    def start_blocked(self, state, now):
+        """Replace any choosing session by a blocked one (scheduled in Windows like every deadline) and show it."""
+        session = store.begin_blocked(state, now)
         enforcer.schedule_end(self.home, session, self.os.dry_run)  # enforcement first, then commit state
         store.save(self.home, state)
         self.session = session
-        self.show_evening()
+        self.show_blocked()
 
-    def show_evening(self):
+    def show_blocked(self):
         self.build_stage()
         self.clear()
         c, u, W, H = self.canvas, self.u, self.W, self.H
+        morning = store.now() < store.open_from(store.now())
+        title, line = (("It's before 12:00.", "The laptop opens at 12:00. See you then.") if morning else
+                       ("It's after 19:00.", "No more laptop today. See you tomorrow at 12:00."))
         y = theme.TOP * u + 2 * u
-        q = c.create_text(W / 2, y, anchor="n", text="It's after 19:00.", font=self.f_q, fill=theme.INK, tags="content")
+        q = c.create_text(W / 2, y, anchor="n", text=title, font=self.f_q, fill=theme.INK, tags="content")
         y = c.bbox(q)[3] + 0.8 * u
-        s = c.create_text(W / 2, y, anchor="n", text="No more laptop today. See you tomorrow.", font=self.f_sub,
-                          fill=theme.MUTED, tags="content")
+        s = c.create_text(W / 2, y, anchor="n", text=line, font=self.f_sub, fill=theme.MUTED, tags="content")
         y = c.bbox(s)[3] + 3.2 * u
         count = c.create_text(W / 2, y, anchor="n", text="", font=self.f_title, fill=theme.TERRACOTTA, tags="content")
         verb = action_phrase(self.session["end_action"], soon=True)
@@ -591,9 +596,14 @@ class App:
             history = []
         s = self.usage_summary = usage.summarize(history, store.now().date())
 
-        c.create_rectangle(0, 0, W, H, fill=theme.CREAM, outline="", tags="content")
+        # The page is taller than the screen (the routine section sits below): scroll with the mouse wheel.
+        bottom = max(H, self.uk[2] + USAGE_PAGE_H * k)
+        c.configure(scrollregion=(0, 0, W, bottom), yscrollincrement=max(1, round(40 * k)))
+        c.yview_moveto(0)
+        c.bind("<MouseWheel>", lambda e: c.yview_scroll(-1 if e.delta > 0 else 1, "units"))
+        c.create_rectangle(0, 0, W, bottom, fill=theme.CREAM, outline="", tags="content")
         band = self.images.get(("band", W, k)) or self.images.setdefault(("band", W, k), scene.hills_band(self.root, W, k))
-        c.create_image(0, H, anchor="sw", image=band, tags="content")
+        c.create_image(0, bottom, anchor="sw", image=band, tags="content")
         # top-left mark, drawn here so the page looks the same on the stage and in the window
         D = max(8, round(20 * k))
         self.uimg(("umark", D), lambda: scene.sun_mark(self.root, D), 52, 42, anchor="center")
@@ -609,6 +619,41 @@ class App:
         self.usage_heatmap(s)
         self.usage_hours(s)
         self.usage_day(s.today)
+        self.usage_routine(s)
+
+    def usage_routine(self, s):
+        """Below the fold: the daily routine as a 24-hour strip (open 12:00-19:00, blocked otherwise),
+        today's breaks on it, a "now" marker, and whether the laptop is open right now."""
+        now = store.now()
+        x0, w, y = 70, 1226, 772
+        X = lambda minutes: x0 + minutes / 1440 * w
+        o_from, o_until = store.OPEN_FROM[0] * 60 + store.OPEN_FROM[1], store.OPEN_UNTIL[0] * 60 + store.OPEN_UNTIL[1]
+        self.ucard(46, 706, 1274, 190)
+        self.utext(70, 740, "Your routine", 20, "serif")
+        if store.is_blocked(now):
+            status, tone = f"Blocked now · opens at {store.OPEN_FROM[0]:02d}:00", theme.TERRACOTTA
+        else:
+            left = (store.open_until(now) - now).total_seconds() / 60
+            status, tone = f"Open now · until {store.OPEN_UNTIL[0]:02d}:00 ({usage.fmt_minutes(left)} left)", theme.MOSS
+        self.utext(1296, 740, status, 14, "semi", fill=tone, anchor="e")
+        # strip: blocked everywhere, then the open window on top
+        self.ucard(x0, y, w, 34, r=10, fill=theme.BLOCKED, outline=None)
+        self.ucard(X(o_from), y, X(o_until) - X(o_from), 34, r=0, fill=theme.HALO, outline=None)
+        self.utext(X(o_from / 2), y + 22, "Blocked", 13, fill=theme.MUTED, anchor="center")
+        self.utext((X(o_from) + X(o_until)) / 2, y + 22, f"Open {store.OPEN_FROM[0]:02d}:00 – {store.OPEN_UNTIL[0]:02d}:00",
+                   13, "semi", anchor="center")
+        self.utext((X(o_until) + X(1440)) / 2, y + 22, "Blocked", 13, fill=theme.MUTED, anchor="center")
+        # today's breaks as small bars along the strip's bottom edge
+        for p in (s.day(s.today).pieces if s.day(s.today) else []):
+            self.ucard(X(p.start_min), y + 27, max(3, p.minutes / 1440 * w), 5, r=2, outline=None,
+                       fill=theme.SUN if p.brk.early else theme.MOSS)
+        for h in range(0, 25, 3):
+            self.utext(X(h * 60), y + 58, f"{h % 24:02d}:00", 12, fill=theme.FAINT, anchor="center")
+        nx = X(now.hour * 60 + now.minute)
+        self.ucard(nx - 1, y - 8, 2, 50, r=1, fill=theme.INK, outline=None)
+        self.utext(nx, y - 14, "now", 11.5, "semi", anchor="center")
+        self.utext(70, 870, "Same every day. The routine is set with Claude, not in Settings; "
+                   "today's breaks are the small bars on the strip.", 12.5, fill=theme.MUTED)
 
     def usage_tiles(self, s):
         fm = usage.fmt_minutes
@@ -838,7 +883,7 @@ class App:
         c.create_image(0, 0, anchor="nw", image=self.images["notice-card"])
         kicker = " ".join("CUTOFF") + ("   ·   DRY RUN" if self.os.dry_run else "")
         c.create_text(w / 2, 40 * k, text=kicker, font=f_kicker, fill=theme.TERRACOTTA if self.os.dry_run else theme.MUTED)
-        title = "It's 19:00." if store.is_evening(store.ends_at(self.session)) else "Time's up."  # capped at 19:00
+        title = "It's 19:00." if store.is_blocked(store.ends_at(self.session)) else "Time's up."  # capped at 19:00
         c.create_text(w / 2, 86 * k, text=title, font=f_title, fill=theme.INK)
         verb = action_phrase(self.session["end_action"], soon=True)
         c.create_text(w / 2, 132 * k, text=f"Save your work now. {verb} in", font=f_text, fill=theme.MUTED)
