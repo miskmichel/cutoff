@@ -9,10 +9,10 @@ from pathlib import Path
 VERSION = 1
 CHOOSE_SECONDS = 120  # time allowed on the limit prompt before it locks anyway
 # Daily routine, hard-coded at the human's request; changed only when they ask, never a setting.
-# Open 12:00-19:00; blocked 19:00 to 12:00 (noon) the next day (2026-11-22; was 19:00-24:00 on 2026-11-21).
-OPEN_FROM = (12, 0)
+# Open 13:00-19:00; blocked 19:00 to 13:00 the next day (2026-11-25; 19:00-12:00 on 11-22; 19:00-24:00 on 11-21).
+OPEN_FROM = (13, 0)
 OPEN_UNTIL = (19, 0)
-BLOCKED_SECONDS = 30      # the "See you tomorrow" / "opens at 12:00" screen before the end action
+BLOCKED_SECONDS = 30      # the "See you tomorrow" / "opens at 13:00" screen before the end action
 END_ACTIONS = ("lock", "shutdown")
 
 DEFAULT_SETTINGS = {
@@ -102,12 +102,17 @@ def _session(status, minutes, start, seconds, end_action, notice_seconds=0):
     }
 
 
-def _today_at(at, hm):
-    return at.replace(hour=hm[0], minute=hm[1], second=0, microsecond=0)
+def _today_at(at, hhmm):
+    return at.replace(hour=hhmm[0], minute=hhmm[1], second=0, microsecond=0)
+
+
+def hm(hhmm):
+    """(13, 0) -> "13:00": every routine time shown on screen comes from the constants through this."""
+    return f"{hhmm[0]:02d}:{hhmm[1]:02d}"
 
 
 def open_from(at):
-    """Today's 12:00 (in `at`'s timezone)."""
+    """Today's opening time, OPEN_FROM (in `at`'s timezone)."""
     return _today_at(at, OPEN_FROM)
 
 
@@ -117,7 +122,7 @@ def open_until(at):
 
 
 def is_blocked(at):
-    """True outside 12:00-19:00, and from one minute before 19:00 (under a minute can't be a session)."""
+    """True outside OPEN_FROM-OPEN_UNTIL, and from one minute before closing (under a minute can't be a session)."""
     return at < open_from(at) or at >= open_until(at) - timedelta(minutes=1)
 
 
@@ -149,7 +154,7 @@ def start_session(state, minutes, at):
     if session and session["status"] == "running":
         raise RuleError("a session is already running")
     if is_blocked(at):
-        raise RuleError("the laptop is blocked now: open 12:00-19:00")
+        raise RuleError(f"the laptop is blocked now: open {hm(OPEN_FROM)}-{hm(OPEN_UNTIL)}")
     cap = max_minutes_now(state, at)
     if not isinstance(minutes, int) or not 1 <= minutes <= cap:
         if cap < state["settings"]["max_minutes"]:

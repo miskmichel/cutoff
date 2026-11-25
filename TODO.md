@@ -70,7 +70,15 @@ Work top-down. Each group points to its `docs/` file.
 ## 9b. Routine extended + shown on the usage page: `docs/store.md`, `docs/usage.md`
 - [x] Blocked 19:00 → 12:00 noon next day (open 12:00–19:00 only); "evening" renamed "blocked" (legacy status still enforced); morning/evening screen texts
 - [x] "Your routine" section below the usage page (scrolls): 24 h strip, today's breaks, now marker, open/blocked status
-- [ ] On-screen check: morning screen (faked 09:00) and the routine section scrolled into view (needs the human's OK)
+- [x] Routine section checked on screen (README screenshot); evening screen checked
+- [x] 2026-11-25: blocked until 13:00 (open 13:00–19:00); screen texts now built from `store.OPEN_FROM/OPEN_UNTIL`
+- [ ] Retake `docs/screenshots/routine.png` and `blocked.png` (they still show 12:00), plus the missing `prompt.png`/`notice.png`: needs the human hands-off ~20 s
+- [ ] One unexplained suite failure on 2026-11-25 (not reproduced in 6 runs); suspect the timing-based tray click test (1.5 s window)
+
+## 11. GitHub (public repo `cutoff`): README with screenshots
+- [x] README rewritten for GitHub; screenshots usage/routine/blocked/tray (sample data, only Cutoff's own windows)
+- [x] GitHub CLI installed (winget)
+- [ ] Human: `gh auth login`; then create + push
 
 ## 10. Tray icon redesign: `docs/tray.md`
 - [x] Options page `design/tray-icons.html` (A Ring recommended, B Badge, C Glyph, current), rendered with the real GDI+ code at 16/24 px

@@ -354,7 +354,8 @@ class App:
             x += w + u
         y += h + 3.6 * u  # row() takes the row's center line
 
-        limit = f"min · max {cap} · until 19:00" if cap < settings["max_minutes"] else f"min · max {cap}"
+        limit = (f"min · max {cap} · until {store.hm(store.OPEN_UNTIL)}" if cap < settings["max_minutes"]
+                 else f"min · max {cap}")
         entry, = self.row(y, [
             ("text", "Other"),
             ("field", {"w": 5.5 * u}),
@@ -365,7 +366,7 @@ class App:
         self.error(y + 2.2 * u, error)
         self.grace_line()
 
-    # ---- blocked hours (19:00-12:00, hard-coded): no choice, a calm screen, then the end action ----
+    # ---- blocked hours (store.OPEN_UNTIL to OPEN_FROM, hard-coded): no choice, a calm screen, then the end action ----
 
     def start_blocked(self, state, now):
         """Replace any choosing session by a blocked one (scheduled in Windows like every deadline) and show it."""
@@ -380,8 +381,9 @@ class App:
         self.clear()
         c, u, W, H = self.canvas, self.u, self.W, self.H
         morning = store.now() < store.open_from(store.now())
-        title, line = (("It's before 12:00.", "The laptop opens at 12:00. See you then.") if morning else
-                       ("It's after 19:00.", "No more laptop today. See you tomorrow at 12:00."))
+        opens, closes = store.hm(store.OPEN_FROM), store.hm(store.OPEN_UNTIL)
+        title, line = ((f"It's before {opens}.", f"The laptop opens at {opens}. See you then.") if morning else
+                       (f"It's after {closes}.", f"No more laptop today. See you tomorrow at {opens}."))
         y = theme.TOP * u + 2 * u
         q = c.create_text(W / 2, y, anchor="n", text=title, font=self.f_q, fill=theme.INK, tags="content")
         y = c.bbox(q)[3] + 0.8 * u
@@ -622,7 +624,7 @@ class App:
         self.usage_routine(s)
 
     def usage_routine(self, s):
-        """Below the fold: the daily routine as a 24-hour strip (open 12:00-19:00, blocked otherwise),
+        """Below the fold: the daily routine as a 24-hour strip (open OPEN_FROM-OPEN_UNTIL, blocked otherwise),
         today's breaks on it, a "now" marker, and whether the laptop is open right now."""
         now = store.now()
         x0, w, y = 70, 1226, 772
@@ -631,16 +633,16 @@ class App:
         self.ucard(46, 706, 1274, 190)
         self.utext(70, 740, "Your routine", 20, "serif")
         if store.is_blocked(now):
-            status, tone = f"Blocked now · opens at {store.OPEN_FROM[0]:02d}:00", theme.TERRACOTTA
+            status, tone = f"Blocked now · opens at {store.hm(store.OPEN_FROM)}", theme.TERRACOTTA
         else:
             left = (store.open_until(now) - now).total_seconds() / 60
-            status, tone = f"Open now · until {store.OPEN_UNTIL[0]:02d}:00 ({usage.fmt_minutes(left)} left)", theme.MOSS
+            status, tone = f"Open now · until {store.hm(store.OPEN_UNTIL)} ({usage.fmt_minutes(left)} left)", theme.MOSS
         self.utext(1296, 740, status, 14, "semi", fill=tone, anchor="e")
         # strip: blocked everywhere, then the open window on top
         self.ucard(x0, y, w, 34, r=10, fill=theme.BLOCKED, outline=None)
         self.ucard(X(o_from), y, X(o_until) - X(o_from), 34, r=0, fill=theme.HALO, outline=None)
         self.utext(X(o_from / 2), y + 22, "Blocked", 13, fill=theme.MUTED, anchor="center")
-        self.utext((X(o_from) + X(o_until)) / 2, y + 22, f"Open {store.OPEN_FROM[0]:02d}:00 – {store.OPEN_UNTIL[0]:02d}:00",
+        self.utext((X(o_from) + X(o_until)) / 2, y + 22, f"Open {store.hm(store.OPEN_FROM)} – {store.hm(store.OPEN_UNTIL)}",
                    13, "semi", anchor="center")
         self.utext((X(o_until) + X(1440)) / 2, y + 22, "Blocked", 13, fill=theme.MUTED, anchor="center")
         # today's breaks as small bars along the strip's bottom edge
@@ -883,7 +885,8 @@ class App:
         c.create_image(0, 0, anchor="nw", image=self.images["notice-card"])
         kicker = " ".join("CUTOFF") + ("   ·   DRY RUN" if self.os.dry_run else "")
         c.create_text(w / 2, 40 * k, text=kicker, font=f_kicker, fill=theme.TERRACOTTA if self.os.dry_run else theme.MUTED)
-        title = "It's 19:00." if store.is_blocked(store.ends_at(self.session)) else "Time's up."  # capped at 19:00
+        capped = store.is_blocked(store.ends_at(self.session))  # the session was cut short by the closing time
+        title = f"It's {store.hm(store.OPEN_UNTIL)}." if capped else "Time's up."
         c.create_text(w / 2, 86 * k, text=title, font=f_title, fill=theme.INK)
         verb = action_phrase(self.session["end_action"], soon=True)
         c.create_text(w / 2, 132 * k, text=f"Save your work now. {verb} in", font=f_text, fill=theme.MUTED)

@@ -116,15 +116,16 @@ class StoreTest(unittest.TestCase):
 
 
 class RoutineTest(unittest.TestCase):
-    """Open 12:00-19:00; blocked 19:00 to 12:00 (noon) the next day."""
+    """Open 13:00-19:00; blocked 19:00 to 13:00 the next day."""
     def at(self, hh, mm, ss=0):
         return T0.replace(hour=hh, minute=mm, second=ss)
 
     def test_boundaries(self):
         self.assertTrue(store.is_blocked(self.at(0, 0)))           # night
         self.assertTrue(store.is_blocked(self.at(9, 0)))           # morning
-        self.assertTrue(store.is_blocked(self.at(11, 59, 59)))
-        self.assertFalse(store.is_blocked(self.at(12, 0)))         # opens at noon
+        self.assertTrue(store.is_blocked(self.at(12, 0)))          # noon is still blocked (since 2026-11-25)
+        self.assertTrue(store.is_blocked(self.at(12, 59, 59)))
+        self.assertFalse(store.is_blocked(self.at(13, 0)))         # opens at 13:00
         self.assertFalse(store.is_blocked(self.at(18, 58, 59)))
         self.assertTrue(store.is_blocked(self.at(18, 59)))         # under a minute before 19:00 counts
         self.assertTrue(store.is_blocked(self.at(19, 0)))
@@ -133,14 +134,18 @@ class RoutineTest(unittest.TestCase):
     def test_no_sessions_in_the_morning(self):
         with self.assertRaises(store.RuleError):
             store.start_session(store.default_state(), 5, self.at(9, 0))
-        self.assertEqual(store.max_minutes_now(store.default_state(), self.at(11, 30)), 0)
+        self.assertEqual(store.max_minutes_now(store.default_state(), self.at(12, 30)), 0)
 
     def test_cap_until_19(self):
         state = store.default_state()
-        self.assertEqual(store.max_minutes_now(state, self.at(12, 0)), 60)
+        self.assertEqual(store.max_minutes_now(state, self.at(13, 0)), 60)
         self.assertEqual(store.max_minutes_now(state, self.at(18, 50)), 10)
         self.assertEqual(store.max_minutes_now(state, self.at(18, 50, 30)), 9)   # whole minutes only
         self.assertEqual(store.max_minutes_now(state, self.at(19, 30)), 0)
+
+    def test_screen_times_come_from_the_constants(self):
+        self.assertEqual(store.hm(store.OPEN_FROM), "13:00")
+        self.assertEqual(store.hm(store.OPEN_UNTIL), "19:00")
 
     def test_session_capped_and_ends_at_19(self):
         state = store.default_state()
