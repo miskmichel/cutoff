@@ -42,7 +42,7 @@ Agree on the observable outcome before code. Behaviour words mean what the human
 - When time is up, a fixed notice (time to save) runs, then the lock/shutdown happens. No snooze, no extend, no cancel from inside a running session.
 - Closing, killing or crashing the app must not cancel the enforcement. Enforcement lives outside the UI process (§1, §2).
 - A shutdown, restart or sign-out ends the session with no end action; the next logon asks again. Lock/unlock and sleep keep it running (expired during sleep → end action on wake).
-- Daily routine (hard-coded, not a setting; changed only when the human asks): open 13:00–19:00 only; blocked 19:00 to 13:00 next day. Sessions are capped to end by 19:00; logon/unlock while blocked → 30 s calm screen, then the end action.
+- Daily routine (hard-coded, not a setting; changed only when the human asks): open 16:00–19:00 only; blocked 19:00 to 16:00 next day. Sessions are capped to end by 19:00; logon/unlock while blocked → 30 s calm screen, then the end action.
 - Local only: no network, no accounts, no data leaves the laptop.
 - One data model (§2), one source of truth on disk; UI and enforcer both read it, never keep separate state.
 

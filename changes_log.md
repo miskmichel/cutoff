@@ -10,4 +10,5 @@ Entry format:
 
 | month | file | entries |
 |---|---|---|
+| 2026-12 | changelog/2026-12.md | 1 |
 | 2026-11 | changelog/2026-11.md | 18 |

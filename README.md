@@ -19,7 +19,7 @@ Cutoff is a commitment device for a Windows laptop you use for breaks. Every tim
 
 ## A daily routine
 
-The laptop is only open from **13:00 to 19:00**. A session can't run past 19:00 (at 18:50 the longest you can pick is 10 minutes). Log in during the blocked hours and you get a quiet screen for 30 seconds, then the lock or shutdown. The routine is hard-coded on purpose: it's not a setting you can quietly change on a tired evening.
+The laptop is only open from **16:00 to 19:00**. A session can't run past 19:00 (at 18:50 the longest you can pick is 10 minutes). Log in during the blocked hours and you get a quiet screen for 30 seconds, then the lock or shutdown. The routine is hard-coded on purpose: it's not a setting you can quietly change on a tired evening.
 
 ![Logging in after 19:00](docs/screenshots/blocked.png)
 
@@ -29,7 +29,7 @@ The laptop is only open from **13:00 to 19:00**. A session can't run past 19:00 
 
 ![Your usage: heatmap, hours and the day's timeline](docs/screenshots/usage.png)
 
-![Your routine: open 13:00 to 19:00, with today's breaks and a "now" marker](docs/screenshots/routine.png)
+![Your routine: open 16:00 to 19:00, with today's breaks and a "now" marker](docs/screenshots/routine.png)
 
 *(Screenshots use generated sample data.)*
 

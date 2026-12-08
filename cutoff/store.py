@@ -9,10 +9,11 @@ from pathlib import Path
 VERSION = 1
 CHOOSE_SECONDS = 120  # time allowed on the limit prompt before it locks anyway
 # Daily routine, hard-coded at the human's request; changed only when they ask, never a setting.
-# Open 13:00-19:00; blocked 19:00 to 13:00 the next day (2026-11-25; 19:00-12:00 on 11-22; 19:00-24:00 on 11-21).
-OPEN_FROM = (13, 0)
+# Open 16:00-19:00; blocked 19:00 to 16:00 the next day (2026-12-08; earlier: until 13:00 from 11-25,
+# until 12:00 from 11-22, 19:00-24:00 on 11-21).
+OPEN_FROM = (16, 0)
 OPEN_UNTIL = (19, 0)
-BLOCKED_SECONDS = 30      # the "See you tomorrow" / "opens at 13:00" screen before the end action
+BLOCKED_SECONDS = 30      # the "See you tomorrow" / "opens at 16:00" screen before the end action
 END_ACTIONS = ("lock", "shutdown")
 
 DEFAULT_SETTINGS = {
@@ -107,7 +108,7 @@ def _today_at(at, hhmm):
 
 
 def hm(hhmm):
-    """(13, 0) -> "13:00": every routine time shown on screen comes from the constants through this."""
+    """(16, 0) -> "16:00": every routine time shown on screen comes from the constants through this."""
     return f"{hhmm[0]:02d}:{hhmm[1]:02d}"
 
 

@@ -27,7 +27,7 @@ class LabelTest(unittest.TestCase):
     def test_tooltip(self):
         brt = timezone(timedelta(hours=-3))
         state = store.default_state()
-        s = store.start_session(state, 15, datetime(2026, 11, 20, 15, 41, 0, tzinfo=brt))
+        s = store.start_session(state, 15, datetime(2026, 11, 20, 16, 41, 0, tzinfo=brt))
         local_end = store.ends_at(s).astimezone().strftime("%H:%M")
         self.assertEqual(ui.tooltip(14 * 60 + 30, s), f"Cutoff · 14:30 left · locks at {local_end}")
         s["end_action"] = "shutdown"
