@@ -73,13 +73,14 @@ Work top-down. Each group points to its `docs/` file.
 - [x] Routine section checked on screen (README screenshot); evening screen checked
 - [x] 2026-11-25: blocked until 13:00 (open 13:00–19:00); screen texts now built from `store.OPEN_FROM/OPEN_UNTIL`
 - [x] 2026-12-08: open 16:00–19:00 (blocked 19:00–16:00); tests' "daytime" moved to 16:00
-- [ ] Retake `docs/screenshots/routine.png` and `blocked.png` (they still show 12:00), plus the missing `prompt.png`/`notice.png`: needs the human hands-off ~20 s
+- [x] README screenshots retaken (2026-12-12): prompt, notice, usage, routine (16:00–19:00), blocked; each checked by eye, captures with the Alt+Tab switcher discarded
 - [ ] One unexplained suite failure on 2026-11-25 (not reproduced in 6 runs); suspect the timing-based tray click test (1.5 s window)
 
 ## 11. GitHub (public repo `cutoff`): README with screenshots
 - [x] README rewritten for GitHub; screenshots usage/routine/blocked/tray (sample data, only Cutoff's own windows)
 - [x] GitHub CLI installed (winget)
-- [ ] Human: `gh auth login`; then create + push
+- [x] Human signed in (`gh auth login`, account miskmichel)
+- [x] Public repo `miskmichel/cutoff` created and pushed (2026-12-12)
 
 ## 10. Tray icon redesign: `docs/tray.md`
 - [x] Options page `design/tray-icons.html` (A Ring recommended, B Badge, C Glyph, current), rendered with the real GDI+ code at 16/24 px
